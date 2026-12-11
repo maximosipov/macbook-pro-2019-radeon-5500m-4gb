@@ -16,6 +16,7 @@ MAKER = {
     "Gemma-4-E2B": "Google", "Gemma-4-E4B": "Google",
     "Granite-4.0-H-Micro": "IBM", "Granite-4.2-3B": "IBM",
     "LFM2.5-2.6B": "Liquid AI", "LFM3-1.7B": "Liquid AI", "Phi-4-mini": "Microsoft", "SmolLM3-3B": "Hugging Face",
+    "Nanbeige4.3-3B": "Nanbeige",
 }
 # model -> [MATH-500, IFBench strict, MMLU-Pro, GPQA-D, BFCL AST, MRCR]; None = not measurable
 MODELS = [
@@ -29,6 +30,7 @@ MODELS = [
     ("LFM3-1.7B",           [0.66, 0.15, 0.14, 0.27, 0.85, 0.000]),
     ("Phi-4-mini",          [0.67, 0.10, 0.39, 0.30, None,  0.103]),
     ("SmolLM3-3B",          [0.74, 0.08, 0.29, 0.29, None,  0.034]),
+    ("Nanbeige4.3-3B",      [0.75, 0.15, 0.61, 0.57, 0.79, 0.038]),
 ]
 COLS = ["MATH-500", "IFBench", "MMLU-Pro", "GPQA-D", "BFCL", "MRCR"]
 RAMP = ["#eff3ff", "#c6dbef", "#9ecae1", "#4292c6", "#08519c"]   # pale -> deep

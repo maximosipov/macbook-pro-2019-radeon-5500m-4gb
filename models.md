@@ -25,7 +25,7 @@ Four measurements per model:
 |---|---|
 | **Horizontal** | Knowledge and reasoning — mean of GPQA-Diamond and MMLU-Pro, 0.10 to 0.60 |
 | **Vertical** | Long-context retrieval — MRCR at ~19K tokens, 0.00 to 1.00 |
-| **Dot size** | Generation speed — smallest dot 32 tok/s, largest 58 |
+| **Dot size** | Generation speed — smallest dot 25 tok/s, largest 58 |
 | **Dot colour** | Largest context that fits on this card — pale blue 24K through deep navy 128K |
 
 LFM3-1.7B is omitted from this quadrant because its MMLU-Pro and GPQA scores have high unparsed rates and its 256K context is an allocation result, not a verified usable window. Its measured results appear in the tables and heatmap below.
@@ -70,15 +70,16 @@ quadrantChart
     "Granite-4.2 (64K, 40 tok/s)": [0.31, 0.06] radius: 4, color: #4292c6, stroke-color: #4292c6, stroke-width: 1px
     "LFM2.5 (128K, 58 tok/s)": [0.14, 0.06] radius: 7, color: #08306b, stroke-color: #08306b, stroke-width: 1px
     "Qwen3.5-4B (96K, 34 tok/s)": [0.82, 0.06] radius: 3, color: #2171b5, stroke-color: #2171b5, stroke-width: 1px
+    "Nanbeige4.3 (24K, 25 tok/s)": [0.98, 0.19] radius: 2, color: #c6dbef, stroke-color: #c6dbef, stroke-width: 1px
 ```
 
 Gemma-4-E4B and Qwen3.5-4B differ by 0.005 on reasoning and 2 tok/s, and by the full height of the chart on retrieval. Short-prompt capability does not predict long-context behaviour.
 
-Gemma-4-E4B is alone in the top right and is the slowest decoder in the set. Gemma-4-E2B trades some retrieval for 53 tok/s and the smallest footprint among the plotted models (1.65 GB). LFM2.5 is the fastest model and the weakest on both other axes.
+Gemma-4-E4B is alone in the top right. Nanbeige4.3-3B sits furthest right of all, the strongest reasoner, but low on retrieval and the slowest decoder. Gemma-4-E2B trades some retrieval for 53 tok/s and the smallest footprint among the plotted models (1.65 GB). LFM2.5 is the fastest model and the weakest on both other axes.
 
-Context capacity cuts across both axes: three models pass the sweep at the full 128K window, spread across three quadrants, because the ceiling follows [KV geometry](#context-ceilings) rather than model quality — though only Gemma-4-E4B has been tested under a real prompt load, and it holds 64K rather than the 128K it allocates. Qwen3-4B-2507 is the most constrained at 24K despite leading on tool calling, then Phi-4-mini at 56K — both need a q4_0 cache for even that, reaching about 10K and 14K at f16. SmolLM3-3B's 64K is its trained limit rather than the card's.
+Context capacity cuts across both axes: three models pass the sweep at the full 128K window, spread across three quadrants, because the ceiling follows [KV geometry](#context-ceilings) rather than model quality — though of those only Gemma-4-E4B has been tested under a real prompt load, and it holds 64K rather than the 128K it allocates. Nanbeige4.3-3B and Qwen3-4B-2507 are the most constrained at 24K, then Phi-4-mini at 56K — all three need a q4_0 cache for even that, reaching 4K, about 10K and about 14K at f16. SmolLM3-3B's 64K is its trained limit rather than the card's.
 
-*The quadrant boundaries fall at reasoning 0.35 and MRCR 0.25. The retrieval axis is square-root scaled, because five of the nine models score within 0.04 of zero and would otherwise be one unreadable blob.*
+*The quadrant boundaries fall at reasoning 0.35 and MRCR 0.25. The retrieval axis is square-root scaled, because six of the ten models score within 0.04 of zero and would otherwise be one unreadable blob.*
 
 ### Ranking across every benchmark
 
@@ -96,6 +97,7 @@ block-beta
     m7["LFM3-1.7B · Liquid AI"] c7_0["0.66‡‡"] c7_1["0.15"] c7_2["0.14††"] c7_3["0.27§"] c7_4["0.85"] c7_5["0.00"]
     m8["Phi-4-mini · Microsoft"] c8_0["0.67"] c8_1["0.10"] c8_2["0.39"] c8_3["0.30"] c8_4["n/a"] c8_5["0.10"]
     m9["SmolLM3-3B · Hugging Face"] c9_0["0.74"] c9_1["0.08"] c9_2["0.29"] c9_3["0.29"] c9_4["n/a"] c9_5["0.03"]
+    m10["Nanbeige4.3-3B · Nanbeige"] c10_0["0.75"] c10_1["0.15"] c10_2["0.61"] c10_3["0.57"] c10_4["0.79"] c10_5["0.04"]
     style h0 fill:#ffffff,stroke:#ffffff,color:#333333,font-weight:bold
     style h1 fill:#ffffff,stroke:#ffffff,color:#333333,font-weight:bold
     style h2 fill:#ffffff,stroke:#ffffff,color:#333333,font-weight:bold
@@ -113,6 +115,7 @@ block-beta
     style m7 fill:#ffffff,stroke:#ffffff,color:#333333
     style m8 fill:#ffffff,stroke:#ffffff,color:#333333
     style m9 fill:#ffffff,stroke:#ffffff,color:#333333
+    style m10 fill:#ffffff,stroke:#ffffff,color:#333333
     style c0_0 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c1_0 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c2_0 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
@@ -123,6 +126,7 @@ block-beta
     style c7_0 fill:#4292c6,stroke:#ffffff,color:#ffffff
     style c8_0 fill:#4292c6,stroke:#ffffff,color:#ffffff
     style c9_0 fill:#08519c,stroke:#ffffff,color:#ffffff
+    style c10_0 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c0_1 fill:#4292c6,stroke:#ffffff,color:#ffffff
     style c1_1 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c2_1 fill:#08519c,stroke:#ffffff,color:#ffffff
@@ -133,16 +137,18 @@ block-beta
     style c7_1 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c8_1 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c9_1 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
-    style c0_2 fill:#4292c6,stroke:#ffffff,color:#ffffff
+    style c10_1 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
+    style c0_2 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c1_2 fill:#4292c6,stroke:#ffffff,color:#ffffff
-    style c2_2 fill:#4292c6,stroke:#ffffff,color:#ffffff
-    style c3_2 fill:#08519c,stroke:#ffffff,color:#ffffff
+    style c2_2 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
+    style c3_2 fill:#4292c6,stroke:#ffffff,color:#ffffff
     style c4_2 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c5_2 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
     style c6_2 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c7_2 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c8_2 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c9_2 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
+    style c10_2 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c0_3 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c1_3 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c2_3 fill:#4292c6,stroke:#ffffff,color:#ffffff
@@ -153,6 +159,7 @@ block-beta
     style c7_3 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
     style c8_3 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
     style c9_3 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
+    style c10_3 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c0_4 fill:#08519c,stroke:#ffffff,color:#ffffff
     style c1_4 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c2_4 fill:#4292c6,stroke:#ffffff,color:#ffffff
@@ -161,6 +168,7 @@ block-beta
     style c5_4 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c6_4 fill:#c6dbef,stroke:#ffffff,color:#1a1a1a
     style c7_4 fill:#4292c6,stroke:#ffffff,color:#ffffff
+    style c10_4 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
     style c8_4 fill:#f2f2f2,stroke:#ffffff,color:#999999
     style c9_4 fill:#f2f2f2,stroke:#ffffff,color:#999999
     style c0_5 fill:#9ecae1,stroke:#ffffff,color:#1a1a1a
@@ -173,11 +181,12 @@ block-beta
     style c7_5 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c8_5 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
     style c9_5 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
+    style c10_5 fill:#eff3ff,stroke:#ffffff,color:#1a1a1a
 ```
 
 *A dash means not measured; n/a marks an unsupported tool-call path. LFM3’s MATH-500, MMLU-Pro and GPQA scores have high unparsed rates; see [the caveat](#capability-scores). Colour is rank **within each column**, because the benchmarks have very different ranges — IFBench tops out at 0.26 while BFCL starts at 0.65, so one 0–1 scale would leave most of the grid uniformly pale. Read colour as "who is best at this benchmark" and the printed number as the score. Built with Mermaid's `block-beta`, which takes a per-cell fill; regenerate with [`scripts/score-heatmap.py`](scripts/score-heatmap.py).*
 
-No row is uniformly strong. Qwen3.5-4B leads three columns and is last on MRCR; Gemma-4-E4B leads MRCR and MMLU-Pro and is last on MATH-500. BFCL is the flattest column (eight of ten between 0.65 and 0.88), MRCR the steepest.
+No row is uniformly strong. Nanbeige4.3-3B leads MMLU-Pro and GPQA and sits near the bottom on MRCR; Qwen3.5-4B leads MATH-500 and IFBench and is last on MRCR; Gemma-4-E4B leads MRCR and is last on MATH-500. BFCL is the flattest column (nine of eleven between 0.65 and 0.88), MRCR the steepest.
 
 ## Who makes these models
 
@@ -256,7 +265,17 @@ Licence is **LFM Open License v1.0**, not Apache-2.0 — the only custom terms i
 |---|---|---|---|---|
 | [Phi-4-mini-instruct](https://huggingface.co/microsoft/Phi-4-mini-instruct) | Feb 2025 | 3.8B | Dense GQA, 32 layers | 128K |
 
-The oldest model in the set, MIT-licensed. Competitive on MATH-500 and MMLU-Pro, and the only model to score above zero on LongBench (0.333). Tightest fit at 3.04 GB. On this stack it answers tool prompts in prose rather than emitting `tool_calls`, which rules it out of agent loops.
+The oldest model in the set, MIT-licensed. Competitive on MATH-500 and MMLU-Pro, and with Nanbeige4.3-3B one of two models to score above zero on LongBench (0.333). Tightest fit at 3.04 GB. On this stack it answers tool prompts in prose rather than emitting `tool_calls`, which rules it out of agent loops.
+
+### Nanbeige
+
+| Model | Released | Parameters | Architecture | Trained context |
+|---|---|---|---|---|
+| [Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B) | Dec 2026 | 4.17B total, ~3B non-embedding | Looped dense GQA: 22 layers run twice (`num_loops = 2`), 166K-token vocabulary | 512K |
+
+Apache-2.0, fine-tuned from Nanbeige4.2-3B; the [official GGUFs](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) were used. Running every layer twice gives it the per-token compute of a much larger model on the weights of a 3B one, and llama.cpp reports 44 layers. Two costs follow on this card: the slowest decoder in the set, and the heaviest KV cache (176 KiB/token at f16, since each looped pass keeps its own cache).
+
+**Nanbeige4.3-3B**, Q4_K_M, measured 45.2 ± 0.0 pp512 and 24.7 ± 0.0 tg128 tok/s on the Radeon, cooled (three repetitions, llama.cpp `821a0ad27`, flash attention on). A first run taken hot — GPU at 75 °C, thermal level 86 — measured 39.4 and 15.2; sustained serving at 4K held 23.4–24.4 tok/s. At 4K f16 context, llama.cpp reported 2,261 MiB of GPU model buffers and 3,147 MiB total with KV and compute buffers. It leads the set on MMLU-Pro (17/28, one unparsed) and GPQA Diamond (57/100, none unparsed), scored 75/100 on MATH-500 with 6 unparsed, 0.15 strict and 0.18 loose on IFBench, 63/80 (0.79) on BFCL AST and 22/24 on the custom tool set, with real `tool_calls` and no template override. All with thinking disabled through the chat template. Long-context results, at 24K rather than 32K, are under [Long-context retrieval](#long-context-retrieval): LongBench 1/3 and MRCR 0.038. Thinking is on by default and its `[Start thinking]` preamble used the whole 32-token budget on two of four short-answer battery checks, on both CPU and GPU, as with LFM3. The vendor's Q4_K_M was quantization-aware trained against a q5_1 KV cache; this protocol used f16 at 4K and q4_0 for long context, and q5_1 was not tested.
 
 ### Hugging Face — SmolLM
 
@@ -282,7 +301,10 @@ All [Q4_K_M](glossary.md#g-quant), `llama-bench -ngl 99 -fa 1 -p 512 -n 128 -r 3
 | LFM2.5-2.6B | Liquid AI | [LFM2 hybrid](glossary.md#g-lfm2) (short convolution) | 122.3 ± 0.1 | **58.3 ± 0.1** | 1.84 GB |
 | LFM3-1.7B | Liquid AI | short convolution and attention hybrid | **192.0 ± 11.5** | 50.1 ± 1.7 | 1,040.82 MiB GPU model buffers; 1,227.86 MiB including 4K f16 KV and compute buffers, loader-reported |
 | Phi-4-mini | Microsoft | dense [GQA](glossary.md#g-arch) | 75.2 ± 13.1 | 42.0 ± 0.1 | 3.04 GB — tightest fit here |
+| Nanbeige4.3-3B | Nanbeige | looped dense GQA (22 layers × 2) | 45.2 ± 0.0 | 24.7 ± 0.0 | 2,261 MiB GPU model buffers; 3,147 MiB including 4K f16 KV and compute buffers, loader-reported |
 | SmolLM3-3B | Hugging Face | dense | 93.6 ± 14.6 | 51.2 ± 0.1 | 2.28 GB |
+
+Nanbeige4.3-3B is the slowest row on both columns: every token passes through its 22 layers twice. Its row was measured after a cool-down; a run taken hot read 39.4 and 15.2.
 
 Every model loads on the Vulkan build with no source changes. LFM3 passed the coherence check, but its short-answer battery exhausted its token budget before final answers; see [Capability scores](#capability-scores).
 
@@ -304,8 +326,11 @@ Architecture, not parameter count, decides how much context fits. The maximum is
 | LFM3-1.7B | Liquid AI | short convolution and attention hybrid (11/24) | ~12 KiB †† | **at least 128K**; 256K spilled | **256K allocated** †† | 256K |
 | Phi-4-mini | Microsoft | dense GQA (32/32) | 128 KiB | ~14K | **56K (measured)** | 128K |
 | SmolLM3-3B | Hugging Face | dense [GQA](glossary.md#g-arch) (36/36) | 72 KiB | ~32K | 64K (capped, measured) | 64K |
+| Nanbeige4.3-3B | Nanbeige | looped dense GQA (44/44 passes) | 176 KiB | **4K (measured)**; 8K spilled | 32K allocates, **24K usable** ‡‡‡ | 512K |
 
 **†† LFM3:** The loader-reported f16 KV growth is about 12 KiB/token between 32K and 128K in this configuration. With a short prompt and f16 KV, 128K generated at 67.0 tok/s but 256K fell to 1.1 tok/s; intermediate sizes were not swept. With q4_0 KV, 256K allocated and generated at 66.0 tok/s against 64.3 at 4K. These are allocation checks, not evidence that real 256K prompts are usable or retrievable. Its 8K LocalAI profile remains a conservative starting setting. A dash elsewhere means not measured or computed.
+
+**‡‡‡ Nanbeige4.3-3B:** the heaviest cache in the set, because both passes through each layer keep their own KV. Loader-reported totals: 3,147 MiB at 4K f16 (24.8 tok/s) and 3,859 MiB at 8K f16, which collapsed to 0.8 tok/s. With q4_0 KV, 16K (3,259 MiB) and 32K (4,083 MiB) both generated at 24.0 tok/s from a short prompt, and 64K collapsed to 0.7. The 32K figure did not hold under load: a 32K q4_0 server lost the device (`vk::DeviceLostError`) on the third 12–13K-token LongBench prompt. At 24K the same prompts completed. Its [profile](localai-models/nanbeige4.3-3b.yaml) uses 24K.
 
 "Capped" means the model's *trained* context runs out before the VRAM does. Context windows follow each vendor's wording, which is binary: 128K is 131,072 tokens, 256K is 262,144, 64K is 65,536. The computed maxima in the other columns are decimal approximations, so a row can read "~128K (capped)" against a 128K trained window.
 
@@ -322,7 +347,7 @@ The two Gemma rows are **measured**, not computed: Gemma-4 uses interleaved slid
 
 E2B holds its entire trained window at f16, so quantizing its cache is optional. E4B fits 64K at f16 (2884 + 1064 = 3948 MiB) but not 128K; at q4_0 its whole window fits in about 3572 MiB.
 
-**‡** The 128K figure is an *allocation* ceiling, found by generating from a one-token prompt. Under a real load it does not hold: with a 9,650-token prompt, generation runs at 22.1 tok/s at 64K but 4.5 tok/s at 128K, and a 43K-token prompt crashed the backend. Treat every wide figure in this column as provisional until tested with a full prompt; only Gemma-4-E4B has had that second test.
+**‡** The 128K figure is an *allocation* ceiling, found by generating from a one-token prompt. Under a real load it does not hold: with a 9,650-token prompt, generation runs at 22.1 tok/s at 64K but 4.5 tok/s at 128K, and a 43K-token prompt crashed the backend. Treat every wide figure in this column as provisional until tested with a full prompt; only Gemma-4-E4B and Nanbeige4.3-3B (‡‡‡) have had that second test.
 
 **†** Two measurement traps: a large CPU weight buffer is normal for these models rather than a spill — both keep a [per-layer embedding table](glossary.md#g-arch) in host RAM by design (1756 MiB for E2B, 2208 MiB for E4B), constant as context grows, so the VRAM column understates their total footprint; and [`ioreg`](glossary.md#g-ioreg) undercounts reserved cache, reporting less in use at 128K than at 32K because a one-token warm-up never touches most of the allocation. Use residency to confirm a model is on the GPU, and the loader log to confirm a context fits.
 
@@ -337,20 +362,23 @@ The colour-coded view of this table is in [At a glance](#ranking-across-every-be
 | Model | Maker | [MATH-500](glossary.md#g-math500) | [IFBench](glossary.md#g-ifbench) strict / loose | [MMLU-Pro](glossary.md#g-mmlu) | [GPQA-D](glossary.md#g-gpqa) | [BFCL AST](glossary.md#g-bfcl) |
 |---|---|---|---|---|---|---|
 | Qwen3-4B-2507 | Alibaba | 0.75 | 0.21 / 0.23 | 0.43 | 0.37 § | **0.88** |
-| Qwen3.5-4B | Alibaba | **0.81** | **0.26** / 0.27 | **0.46** | **0.56** | 0.75 |
+| Qwen3.5-4B | Alibaba | **0.81** | **0.26** / 0.27 | 0.46 | 0.56 | 0.75 |
 | Gemma-4-E2B | Google | 0.29 ¶ | 0.24 / 0.29 | 0.43 | 0.44 | 0.84 |
-| Gemma-4-E4B | Google | 0.15 ¶ | 0.24 / **0.32** | **0.54** | 0.49 | 0.85 |
+| Gemma-4-E4B | Google | 0.15 ¶ | 0.24 / **0.32** | 0.54 | 0.49 | 0.85 |
 | Granite-4.0-H-Micro | IBM | 0.63 | 0.19 / 0.20 | 0.39 | 0.26 | 0.86 |
 | Granite-4.2-3B | IBM | 0.62 | 0.19 / 0.24 | 0.29 | 0.22 § | 0.65 |
 | LFM2.5-2.6B | Liquid AI | 0.68 | 0.23 / 0.23 | 0.14 † | 0.22 § | 0.69 |
 | LFM3-1.7B | Liquid AI | 0.66 ‡‡ | 0.15 / 0.17 | 0.14 †† | 0.27 § | 0.85 |
 | Phi-4-mini | Microsoft | 0.67 | 0.10 / 0.13 | 0.39 | 0.30 | n/a ‡ |
 | SmolLM3-3B | Hugging Face | 0.74 | 0.08 / 0.11 | 0.29 | 0.29 | n/a ‡ |
+| Nanbeige4.3-3B | Nanbeige | 0.75 | 0.15 / 0.18 | **0.61** | **0.57** | 0.79 |
 | *frontier reference* | — | *~0.98* ᵍ | *~0.83* ᵉ | *~0.90* ᵇ | *~0.955* ᶠ | *~0.78* ᵃ |
 
 A dash means not measured. Sample sizes: n=100 for MATH-500, IFBench and GPQA-Diamond; n=28 (stratified) for MMLU-Pro; n=80 for BFCL AST.
 
-Gemma-4-E4B takes MMLU-Pro (0.54) and is second on GPQA-Diamond (0.49), with the best IFBench loose score (0.32) and 0.85 on BFCL. It is also the slowest decoder (32.3 tg128) and the second-largest resident (3.21 GB).
+Nanbeige4.3-3B takes MMLU-Pro (0.61) and GPQA-Diamond (0.57), both with at most one unparsed answer, and ties Qwen3-4B-2507 on MATH-500 (0.75). It is also the slowest decoder here (24.7 tg128) and the tightest on context; see [Context ceilings](#context-ceilings).
+
+Gemma-4-E4B is second on MMLU-Pro (0.54), with the best IFBench loose score (0.32) and 0.85 on BFCL. It is the slowest decoder of the original set (32.3 tg128) and the second-largest resident (3.21 GB).
 
 Gemma-4-E2B is second on IFBench, MMLU-Pro and GPQA-Diamond and third on BFCL (0.84, plus 23/24 on the custom tool set including negative cases), at 1.65 GB resident and the 148.8 pp512 prefill.
 
@@ -368,9 +396,9 @@ Both Gemma rows have the lowest unparsed rates in the GPQA column — 0 and 5 of
 - **¶ Gemma-4-E2B's MATH-500 0.29 measures one formatting convention, not arithmetic.** It emitted a parseable `\boxed{}` on only **33 of 100** items — against 98/100 for Granite-4.0-H-Micro — and was **correct on 29 of those 33 (88%)**. The other 67 score 0 under the convention that an unparseable answer is wrong. This is specific to MATH's LaTeX `\boxed{}` requirement rather than a general formatting weakness: on GPQA-Diamond, which wants `The answer is (X)`, the same model produced a graded answer on **100 of 100** items. It is a family trait — E4B formatted 17 of 100 and the QAT build 17 of 100, each right on 82-88% of what it did format. Whatever the true maths ability of these models is, this column does not measure it.
 - **§ GPQA is understated for these rows** by a high unparsed rate: the answer letter had to be recovered from the reasoning channel, and these models often emitted no graded A–D (LFM3 48%, LFM2.5 57%, Granite-4.2 60%, Qwen3-2507 40% unparsed), scoring 0 there. The score depends on how the unparsed cases would have been answered; their underlying accuracy is unknown.
 
-Qwen3.5-4B leads MATH-500, with SmolLM3-3B and Qwen3-4B-2507 close behind. Instruction-following is the class-wide weakness: the best IFBench strict score here is 0.26 against a frontier of about 0.83. Tool calling splits into models that emit OpenAI `tool_calls` on this stack and two that do not. Above the 0.25 GPQA chance floor: Qwen3.5-4B (0.56), Gemma-4-E4B (0.49), Gemma-4-E2B (0.44), Qwen3-4B-2507 (0.37). Thinking is disabled for a like-for-like comparison; enabling it would raise the maths, MMLU and GPQA columns for the reasoning-capable models at a large throughput cost.
+Qwen3.5-4B leads MATH-500, with Nanbeige4.3-3B, Qwen3-4B-2507 and SmolLM3-3B close behind. Instruction-following is the class-wide weakness: the best IFBench strict score here is 0.26 against a frontier of about 0.83. Tool calling splits into models that emit OpenAI `tool_calls` on this stack and two that do not. Above the 0.25 GPQA chance floor: Nanbeige4.3-3B (0.57), Qwen3.5-4B (0.56), Gemma-4-E4B (0.49), Gemma-4-E2B (0.44), Qwen3-4B-2507 (0.37). Thinking is disabled for a like-for-like comparison; enabling it would raise the maths, MMLU and GPQA columns for the reasoning-capable models at a large throughput cost.
 
-**Coherence.** LFM3 passed the 200-token repetition check on both CPU and GPU (four-gram ratio 0.01), but failed all four short-answer checks on both paths: their 32-token budget ended in the reasoning preamble. This is not a GPU/CPU correctness comparison of final answers; the separate longer-budget LocalAI arithmetic smoke test returned 54. The models in the original battery clear the [correctness battery](benchmarking.md#text-correctness-battery)'s repetition check (ratio ≈ 0.01). Gemma-4-E4B passes the battery outright; the two E2B builds answer correctly behind a `[Start thinking]` preamble that defeats the exact-match scorer. A non-trivial score on any of these benchmarks is itself evidence the output is coherent rather than [NaN](glossary.md#g-nan) garbage.
+**Coherence.** LFM3 passed the 200-token repetition check on both CPU and GPU (four-gram ratio 0.01), but failed all four short-answer checks on both paths: their 32-token budget ended in the reasoning preamble. This is not a GPU/CPU correctness comparison of final answers; the separate longer-budget LocalAI arithmetic smoke test returned 54. Nanbeige4.3-3B passed the repetition check on both paths (ratio 0.01) and two of the four short-answer checks; the other two ended inside its `[Start thinking]` preamble, and its GPU outputs match the CPU ones nearly word for word. The models in the original battery clear the [correctness battery](benchmarking.md#text-correctness-battery)'s repetition check (ratio ≈ 0.01). Gemma-4-E4B passes the battery outright; the two E2B builds answer correctly behind a `[Start thinking]` preamble that defeats the exact-match scorer. A non-trivial score on any of these benchmarks is itself evidence the output is coherent rather than [NaN](glossary.md#g-nan) garbage.
 
 Long-context results are in [the section below](#long-context-retrieval).
 
@@ -394,16 +422,19 @@ Leaderboards move. Re-check these before quoting them.
 | LFM3-1.7B | Liquid AI | 0.000 | 148 | 0.000 | 96 | q4_0 |
 | Phi-4-mini | Microsoft | 0.103 | 536 | **0.333** | 291 | q4_0 |
 | SmolLM3-3B | Hugging Face | 0.034 | 447 | 0.000 | 267 | q4_0 |
+| Nanbeige4.3-3B | Nanbeige | 0.038 | 1349 | **0.333** | 634 | q4_0, 24K ‖ |
+
+**‖ Nanbeige4.3-3B** could not run at the protocol's 32K. Its 32K q4_0 server lost the device (`vk::DeviceLostError`) at 13,331 tokens into the third LongBench prompt, and a 24K server lost it at 16,409 tokens into the first MRCR prompt. Both failures came deep in prefill, where throughput had fallen to about 17 tok/s, so one default 512-token batch took about 30 s on the GPU. LongBench was therefore run at 24K with the default batch, and MRCR at 24K with `-b 128 -ub 128`, which completed both 19K-token items. Thinking was disabled, as in the capability runs. Both MRCR responses began with the required prefix, so its 0.038 is a recall failure, not a format one. Its LongBench run answered 1 of 3 correctly, with 0 unparsed. It is also the slowest row: 1,349 s per MRCR item.
 
 LFM3 scored 0.000 on both MRCR cases because neither response began with the required prefix. Its three LongBench responses were all parsed as A by the existing first-letter extractor and scored 0/3. The extractor searches both reasoning and content for the first standalone A–D, so it may pick a letter in reasoning rather than the final answer; treat this tiny sample cautiously.
 
-Gemma-4-E4B reproduced both target messages verbatim, prefix included, at about 8 minutes per request. Nothing else scores above 0.47.
+Gemma-4-E4B reproduced both target messages verbatim, prefix included, at about 8 minutes per request. Nothing else scores above 0.47. Nanbeige4.3-3B, the strongest short-prompt reasoner here, scores 0.038.
 
-Retrieval quality runs opposite to speed: LFM2.5 answers a 19K-token item in 199 s and scores 0.000, Qwen3-4B-2507 takes 1263 s and scores 0.468. Size client timeouts to the model rather than treating a slow request as hung.
+Retrieval quality mostly runs opposite to speed: LFM2.5 answers a 19K-token item in 199 s and scores 0.000, Qwen3-4B-2507 takes 1263 s and scores 0.468. Slowness does not buy recall on its own: Nanbeige4.3-3B takes 1,349 s and scores 0.038. Size client timeouts to the model rather than treating a slow request as hung.
 
 Qwen3.5-4B leads every short-prompt bench here and is the worst at long context — 0.000 on MRCR without emitting the required prefix, and 1032 s per LongBench item, 7× Granite-4.0-H-Micro, because its [Gated DeltaNet](glossary.md#g-gdn) prefill is a sequential scan that MoltenVK executes slowly.
 
-LongBench at n=3 does not discriminate: eight of nine models score 0/3, the ninth 1/3. Read it as evidence the runs complete; MRCR carries the signal at this sample size. All nine rows are graded answers, with 0 unparsed.
+LongBench at n=3 does not discriminate: nine of eleven models score 0/3, Phi-4-mini and Nanbeige4.3-3B 1/3. Read it as evidence the runs complete; MRCR carries the signal at this sample size. Every LongBench answer was parsed, with 0 unparsed.
 
 ## Choosing a model for unattended work
 
@@ -417,11 +448,13 @@ For an agent loop, batch job or scheduled task, three properties matter more tha
 
 **LFM3-1.7B** is a small-footprint option with fast prefill (192 pp512), 0.85 BFCL and 23/24 custom tool cases. It scored 0.000 on the two MRCR cases; its wide q4_0 allocation does not establish long-history recall. **LFM2.5-2.6B** is the choice when decoder throughput dominates: fastest decoder in this set, a small footprint, cheap context growth, and proper `tool_calls`. It scores 0.000 on MRCR, so avoid it where the loop must recall a long history. **Qwen3-4B-Instruct-2507** leads tool calling and is a reasonable default for bounded context.
 
-**Gemma-4-E2B** calls tools well (0.84 BFCL, 23/24 on the custom set), is second on instruction-following and MMLU-Pro, prefills at 148.8 pp512, and fits in 1.65 GB. LFM3 prefills faster at 192.0 pp512. **Gemma-4-E4B** trades speed for quality: best MMLU-Pro (0.54), second on GPQA (0.49), MRCR 1.000, at 3.21 GB and 32 tok/s.
+**Gemma-4-E2B** calls tools well (0.84 BFCL, 23/24 on the custom set), is second on instruction-following and MMLU-Pro, prefills at 148.8 pp512, and fits in 1.65 GB. LFM3 prefills faster at 192.0 pp512. **Gemma-4-E4B** trades speed for quality: second on MMLU-Pro (0.54), 0.49 on GPQA, MRCR 1.000, at 3.21 GB and 32 tok/s.
+
+**Nanbeige4.3-3B** suits bounded, reasoning-heavy steps rather than long loops: best MMLU-Pro (0.61) and GPQA (0.57), 0.79 BFCL and 22/24 custom tool cases with real `tool_calls`. Against that, it decodes at 25 tok/s, holds 24K only with a q4_0 cache, scores 0.038 on MRCR, and lost the device twice on long prompts until its batch was cut to 128 tokens. Use its [profile](localai-models/nanbeige4.3-3b.yaml), which sets that batch.
 
 Both follow a requested answer format inconsistently — near-perfect on GPQA's `The answer is (X)`, under a third of the time on MATH's `\boxed{}`. Test the exact output shape your loop parses before relying on either.
 
-Avoid Phi-4-mini and SmolLM3-3B for tool-driven loops: they emit no parseable `tool_calls` on this stack and will silently never call a function. All nine are coherent and complete their runs.
+Avoid Phi-4-mini and SmolLM3-3B for tool-driven loops: they emit no parseable `tool_calls` on this stack and will silently never call a function. All are coherent and complete their runs; Nanbeige4.3-3B needs the smaller batch to do so on long prompts.
 
 Configuration:
 

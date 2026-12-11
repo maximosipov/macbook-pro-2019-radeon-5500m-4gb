@@ -1,0 +1,44 @@
+# Nanbeige4.3-3B -- the knowledge and reasoning leader, slow and context-tight.
+#
+# Best MMLU-Pro (0.61) and GPQA Diamond (0.57) measured here, both with at most
+# one unparsed answer, at 24.7 tok/s generation and 45.2 pp512: the slowest model
+# in the set. Its 22 layers run twice (num_loops = 2, so llama.cpp reports 44),
+# which doubles the compute per token without adding weights.
+#
+# Fit: 2.26 GB of GPU weights plus the heaviest KV cache in the set, 176 KiB/token
+# at f16. 4K f16 fits (3,147 MiB loader total); 8K f16 spills to 0.8 tok/s.
+# A q4_0 cache is required for anything wider.
+#
+# Context: 24K, the largest window verified under a real prompt. The short-prompt
+# sweep allocates 32K (4,083 MiB, past the card's ~3,935); 64K spills to 0.7 tok/s.
+#
+# Batch 128, not the default 512. Deep in a long prompt, prefill falls to ~17 tok/s,
+# so one 512-token batch is ~30 s of GPU work. Two servers at the default lost the
+# device (vk::DeviceLostError) at 13.3K and 16.4K tokens of prefill; at batch 128
+# both 19K-token MRCR prompts completed. In LocalAI `batch` also sets the physical
+# batch. Its effect on prefill speed was not measured separately.
+#
+# Thinking off, as measured. The vendor's Q4_K_M was tuned against a q5_1 KV cache;
+# q5_1 was not tested here.
+
+name: nanbeige4.3-3b
+backend: llama-cpp
+description: Nanbeige4.3-3B (looped dense GQA, 24K context, q4_0 KV). Best MMLU-Pro and GPQA here; slowest decoder.
+
+parameters:
+  model: Nanbeige4.3-3B-Q4_K_M.gguf
+  batch: 128
+
+context_size: 24576
+
+gpu_layers: 99
+f16: true
+flash_attention: "on"
+cache_type_k: q4_0
+cache_type_v: q4_0
+
+chat_template_kwargs:
+  enable_thinking: false
+
+options:
+  - use_jinja:true
