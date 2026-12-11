@@ -193,7 +193,7 @@ Silicon limits, not software ones:
 - **No bfloat16** (`bf16: 0`): bf16 weights produce NaN. Use fp16 or a quantized GGUF.
 - **No matrix cores**: no fast kernel for stable-diffusion.cpp's `--diffusion-fa`, so leave it off.
 - **The Intel GPU is slower than the CPU** at every size tested, and is excluded everywhere.
-- **Device loss (`vk::DeviceLostError`) after hours of continuous GPU work.** Cause undetermined; leave gaps between jobs and supervise long-lived servers.
+- **Device loss (`vk::DeviceLostError`) after hours of continuous GPU work.** Cause undetermined; leave gaps between jobs and supervise long-lived servers. Long batches look like one trigger: Nanbeige4.3-3B lost the device twice deep in 13–19K-token prompts, where one 512-token batch took about 30 s, and completed with a 128-token batch ([details](models.md#long-context-retrieval)).
 
 What each field of the ggml capability line means, and where this GPU sits among AMD's generations: [hardware.md](hardware.md).
 
@@ -205,8 +205,9 @@ All [Q4_K_M](glossary.md#g-quant), running fully on the GPU. The LocalAI install
 |---|---|---|
 | **Coding agent (OpenCode)** | **Gemma-4-E2B**, f16 KV, 64K | 15 of 16 OpenCode end-to-end tasks, against 2 of 6 for Granite-4.0-H-Micro; 18/20 HumanEval+; 39.6 tok/s at 12K context. See [Coding agents](models.md#coding-agents) and [opencode.md](opencode.md). |
 | General chat and tool calling | Qwen3-4B-Instruct-2507 | Best tool-calling score (BFCL 0.88). 40 tok/s. Context is tight: about 10K tokens with f16 KV, 24K with q4_0. |
-| Maths and reasoning | Qwen3.5-4B | Best on MATH-500 (0.81) and GPQA Diamond (0.56). 34 tok/s. |
-| Broad knowledge, quality first | Gemma-4-E4B | Best MMLU-Pro here (0.54) and second on GPQA (0.49). The slowest in the set at 32 tok/s, and 3.2 GB. |
+| Maths and reasoning | Qwen3.5-4B | Best on MATH-500 (0.81), 0.56 on GPQA Diamond. 34 tok/s. |
+| Broad knowledge, quality first | Gemma-4-E4B | Second on MMLU-Pro (0.54), 0.49 on GPQA, and the only 1.000 on MRCR. 32 tok/s, and 3.2 GB. |
+| Knowledge and reasoning, short prompts | Nanbeige4.3-3B | Best MMLU-Pro (0.61) and GPQA Diamond (0.57) here, 0.75 on MATH-500, real tool calls (BFCL 0.79). The slowest decoder at 25 tok/s, and the tightest context: 4K f16, 24K with q4_0. See [Nanbeige](models.md#nanbeige). |
 | Best capability per gigabyte | Gemma-4-E2B | Second on instruction-following and GPQA, 0.84 tool calling, 149 pp512 prefill — in 1.65 GB. |
 | Agent loops and long context | Granite-4.0-H-Micro | Most reliable single-turn tool calling (24/24 on the custom set, BFCL 0.86). Its Mamba-2 hybrid design fits its entire 128K trained context with f16 KV, with VRAM to spare. |
 | Speed and small footprint | LFM2.5-2.6B | Fastest decoder (58 tok/s), with a 1.84 GB footprint. Fits its full 128K context. |

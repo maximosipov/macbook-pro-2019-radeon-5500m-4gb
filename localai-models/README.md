@@ -15,7 +15,8 @@ LocalAI model YAML files for every model analysed in [models.md](../models.md), 
 | `d1-2b.yaml` | d1-2B | 8K | Decision model; tested for text questions. Single-pass requests must fit the physical batch. |
 | `d1-vision-cpu.yaml` | d1-2B + F16 projector | 2K | CPU image-decision profile; one chart fixture tested. Batch 1024, so larger images can exceed the limit. Do not send video via LocalAI. |
 | `lfm2.5-2.6b.yaml` | LFM2.5-2.6B | 128K | Fastest decoder; small footprint. Scores 0.000 on MRCR. |
-| `phi-4-mini.yaml` | Phi-4-mini | 56K | Only model above zero on LongBench. **No tool calls.** |
+| `phi-4-mini.yaml` | Phi-4-mini | 56K | Above zero on LongBench, with Nanbeige4.3-3B. **No tool calls.** |
+| `nanbeige4.3-3b.yaml` | Nanbeige4.3-3B | 24K | Best MMLU-Pro and GPQA. q4_0 KV, thinking off. Slowest decoder. Batch 128: at the default 512, long prompts lost the device. Verified under load at 24K. |
 | `qwen3-4b-instruct-2507.yaml` | Qwen3-4B-Instruct-2507 | 24K | Tool-calling leader; heaviest KV cache, so the narrowest window. |
 | `qwen3.5-4b.yaml` | Qwen3.5-4B | 96K | Best maths and reasoning. A thinking model. |
 | `smollm3-3b.yaml` | SmolLM3-3B | 64K | Fully open training recipe. **No tool calls.** |
@@ -51,6 +52,7 @@ Weights are referenced by filename and must live inside the models folder: Local
 | `mmproj-d1-2B-F16.gguf` | [LiquidAI/d1-2B-GGUF](https://huggingface.co/LiquidAI/d1-2B-GGUF) (CPU image profile) |
 | `LFM2.5-2.6B-Q4_K_M.gguf` | [LiquidAI/LFM2.5-2.6B-GGUF](https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF) |
 | `Phi-4-mini-instruct-Q4_K_M.gguf` | [bartowski/microsoft_Phi-4-mini-instruct-GGUF](https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF) |
+| `Nanbeige4.3-3B-Q4_K_M.gguf` | [Nanbeige/Nanbeige4.3-3B-GGUF](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) |
 | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | [Qwen/Qwen3-4B-Instruct-2507-GGUF](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-GGUF) |
 | `Qwen3.5-4B-Q4_K_M.gguf` | [bartowski/Qwen_Qwen3.5-4B-GGUF](https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF) |
 | `SmolLM3-Q4_K_M.gguf` | [bartowski/HuggingFaceTB_SmolLM3-3B-GGUF](https://huggingface.co/bartowski/HuggingFaceTB_SmolLM3-3B-GGUF) |
@@ -79,6 +81,7 @@ Except for the LFM3 and d1 starting profiles, each `context_size` here is the la
 | LFM3-1.7B | 262144 allocated, profile remains 8192 | 66.0 | 64.3 | — (trained ceiling; q4_0 KV) |
 | Phi-4-mini | 57344 | 38.5 | 39.1 | 65536 → 1.3 |
 | SmolLM3-3B | 65536 | 46.4 | 46.3 | — (trained ceiling) |
+| Nanbeige4.3-3B | 24576 *(32768 allocates; lost the device under load)* | — | 22.3 | 65536 → 0.7 (q4_0 KV) |
 
 Six models, including LFM3, reach their full trained window in this short-prompt sweep and stop there because the model runs out of context, not because the card runs out of VRAM. The rest are VRAM-bound, and the binding constraint is weight size plus cache geometry rather than parameter count: Qwen3-4B-2507 is the strongest tool caller here but has the heaviest cache, so it gets the narrowest window of any model in the set.
 
@@ -92,7 +95,7 @@ Gemma-4-E4B is the worked example. It passes the sweep at 131072, but with a 9,6
 | 131072 | — | 4.5 tok/s | 5× slower, empty content |
 | 131072, ~43K-token prompt | — | — | backend crashed after 105 min |
 
-So its config is set to **64K**, the largest context verified under a real prompt, not the 128K the sweep reports. **The other original eight models have not had this second test.** Their configs use sweep figures, so treat any of them as provisional until exercised with a full prompt — the wider the window, the more likely it overstates. LFM3 retains a conservative 8K setting rather than its 256K allocation result.
+So its config is set to **64K**, the largest context verified under a real prompt, not the 128K the sweep reports. Nanbeige4.3-3B is the second worked example: 32K q4_0 passes the sweep at 24.0 tok/s, but a 32K server hit `vk::DeviceLostError` on a 13K-token LongBench prompt, so its config uses 24K. At 24K it lost the device again 16K tokens into a 19K-token prompt with the default batch; with `batch: 128` both 19K-token prompts completed. **The other original eight models have not had this second test.** Their configs use sweep figures, so treat any of them as provisional until exercised with a full prompt — the wider the window, the more likely it overstates. LFM3 retains a conservative 8K setting rather than its 256K allocation result.
 
 Two further cautions:
 
