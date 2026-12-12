@@ -33,7 +33,7 @@ Only the llama.cpp and stable-diffusion backends are worth building here; the re
 
 The rest is not source but composition. LocalAI's macOS build targets Apple Silicon and Metal, so a Vulkan build is assembled from two pieces:
 
-1. The llama backend is a separate gRPC server process built from a pinned llama.cpp; substitute one built from that pin with the [ten Vulkan fix commits](llama.cpp.md#changes-on-this-branch) cherry-picked on.
+1. The llama backend is a separate gRPC server process built from a pinned llama.cpp; build it from that pin with the [ten Vulkan fixes](llama.cpp.md#changes-on-this-branch) applied, which the fork branch does through LocalAI's own patch directory.
 2. The backend is a child process, so a wrapper script must carry the MoltenVK environment into it.
 
 **One build fix: the image backend on Intel Macs.** From v5, `libgosd.so` failed to link on x86_64 because ggml-rpc enables Apple's RDMA transport whenever it finds `librdma`, which the macOS 26 SDK ships for arm64 only. The branch's Makefile turns RDMA off on Darwin x86_64.
@@ -55,26 +55,7 @@ The server built this way must be started with `--addons-enabled=false`. Otherwi
 
 ### The llama.cpp backend
 
-The backend's llama.cpp source must be LocalAI's pinned commit with the ten fix commits cherry-picked on, not the fork's branch tip: `grpc-server.cpp` is written against that exact commit, and master drifts within days.
-
-```bash
-PIN="$(sed -n 's/^LLAMA_VERSION?=//p' backend/cpp/llama-cpp/Makefile)"
-git clone https://github.com/maximosipov/llama.cpp.git backend/cpp/llama-cpp/llama.cpp
-cd backend/cpp/llama-cpp/llama.cpp
-# Fetch the pin by SHA: it is a plain master commit, not a tag, and not necessarily an
-# ancestor of the fork's branch, so a fork-only clone will not have it.
-git fetch https://github.com/ggml-org/llama.cpp.git "$PIN"
-git checkout -b build "$PIN"
-git cherry-pick 70eba8d88 4e95db0af eed919072 b89dfc7d9 06cacfa2b \
-                6cb05e920 46dd694fb 8f9c65cec ee68acdb2 35955f2b3   # = the fork's 3db5ddbbf, minus docs
-git submodule update --init --recursive --depth 1
-cd ../../../..
-
-# Graft LocalAI's grpc-server into llama.cpp/tools/. Run once: it is not idempotent.
-# The touch stops `make grpc-server` from running prepare.sh a second time.
-( cd backend/cpp/llama-cpp && mkdir -p llama.cpp/tools/grpc-server && bash prepare.sh \
-  && touch llama.cpp/tools/grpc-server )
-```
+The backend's llama.cpp source must be LocalAI's pinned commit with the [ten Vulkan fixes](llama.cpp.md#changes-on-this-branch) applied: `grpc-server.cpp` is written against that exact commit, and master drifts within days. The fork branch ships the fixes as patches, `backend/cpp/llama-cpp/patches/0200-*` … `0209-*`, beside LocalAI's own. `prepare.sh` applies everything in that directory, so the stock `make grpc-server` below clones the pin, applies all the patches and grafts the gRPC server, with no checkout by hand. Delete any `backend/cpp/llama-cpp/llama.cpp` left from an older build first, so it starts from the pin.
 
 `CMAKE_ARGS` must be passed through the environment, not the make command line: the Makefile does `CMAKE_ARGS?=` then `CMAKE_ARGS+=…`, and a command-line variable overrides those appends and drops `-DGGML_VULKAN=1`.
 
@@ -96,7 +77,7 @@ make -C backend/cpp/llama-cpp grpc-server
 
 `-DGGML_OPENMP=OFF` was needed with Apple clang 21 (the Command Line Tools, without Xcode) and Homebrew's `libomp` 16.0.6. That clang emits `__kmpc_dispatch_deinit`, which libomp 16 does not export, and the link fails with an undefined symbol from `libggml-base.a`. Homebrew's `libomp` 23.1.7 exports it, so the flag is now optional; it is kept because ggml's own thread pool loses nothing measurable when the model runs on the GPU.
 
-If `prepare.sh` runs twice, `patch` takes LocalAI's patches (about fifty on v5, none of which touch the Vulkan backend) as already applied and reverses them, and the build fails. `make grpc-server` re-runs `prepare.sh` whenever `llama.cpp/` is newer than `llama.cpp/tools/grpc-server/`, which is what the `touch` above prevents. To recover, run `patch -d llama.cpp -p1 --forward < patches/0001-add-server-task-type-score.patch` in `backend/cpp/llama-cpp`, then copy `server-context.cpp` and `server-task.h` from `llama.cpp/tools/server/` to `llama.cpp/tools/grpc-server/` again.
+If `prepare.sh` runs twice, `patch` takes the patches (about fifty from LocalAI plus the ten Radeon ones) as already applied and reverses them, and the build fails. `make grpc-server` re-runs `prepare.sh` whenever `llama.cpp/` is newer than `llama.cpp/tools/grpc-server/`, so after editing the checkout run `touch backend/cpp/llama-cpp/llama.cpp/tools/grpc-server`, or delete the checkout and start clean. To recover, run `patch -d llama.cpp -p1 --forward < patches/0001-add-server-task-type-score.patch` in `backend/cpp/llama-cpp`, then copy `server-context.cpp` and `server-task.h` from `llama.cpp/tools/server/` to `llama.cpp/tools/grpc-server/` again.
 
 Check the result: `otool -L backend/cpp/llama-cpp/grpc-server | grep -i metal` must print nothing.
 

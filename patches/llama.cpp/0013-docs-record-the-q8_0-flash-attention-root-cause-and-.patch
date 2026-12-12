@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxim Osipov <maxim.osipov@gmail.com>
+Date: Tue, 11 Aug 2026 23:21:37 +0100
+Subject: [PATCH 13/13] docs: record the q8_0 flash-attention root cause and
+ fix
+
+Synced from the ggml fork. Both q8_0 defects share pack32(i16vec2(...)) from a
+16-bit view; the flash-attention one was introduced by this branch's own
+integer-dot patch. Expected op-test count is now 4757/4757.
+---
+ RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+index 86e936133..aa663c951 100644
+--- a/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
++++ b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+@@ -40,8 +40,12 @@ assumes 1.4.2.
+   `quantize_q8_1` subgroup variant reduces 8-lane blocks with
+   `subgroupClusteredMax`/`Add`, which MoltenVK does not map to the intended lanes.
+ - `vulkan: do not use mul_mat_vecq for q8_0 on MoltenVK` — the multi-column
+-  variant is wrong for q8_0 (n=2..9, err ~1.0) on this driver; unresolved upstream
+-  of the guard, and 1.4.2 does not fix it.
++  variant is wrong for q8_0 (n=2..9, err ~1.0) on this driver, and 1.4.2 does not
++  fix it.
++- `vulkan: keep q8_0 off the flash-attention MMQ path on MoltenVK` — the same
++  defect, and one this branch caused itself: enabling integer dot routes q8_0 KV
++  through an MMQ block loader that repacks via `pack32(i16vec2(...))`, which
++  MoltenVK mistranslates. Both q8_0 defects share that construct.
+ 
+ **Performance** (both were software ceilings, not silicon limits):
+ 
+@@ -175,8 +179,8 @@ Read the counts, not just the `OK`. A case that is *unsupported* is skipped, and
+ a backend with every case skipped still prints `OK` — which is exactly how the
+ CPU flash-attention fallback hid for so long. Before the FA fix,
+ `test-backend-ops support -o FLASH_ATTN_EXT` reported **0 of 5097 cases
+-supported**; after it, ~4749 pass with ~10 marginal failures (err 0.0007–0.0015
+-against a 5e-4 tolerance).
++supported**; after it, **4757/4757** pass. If you see ~337 failures, all with
++`type_K=q8_0`, you are on a build without the flash-attention MMQ guard.
+ 
+ End-to-end inference (the "not gibberish" gate — issue ggml-org/llama.cpp#20104
+ was gibberish output on this class of hardware):
+-- 
+2.41.0
+

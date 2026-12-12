@@ -8,7 +8,7 @@ Model manager and always-on server. Upstream ships no Vulkan runner for macOS; t
 | **Use it for** | `pull` and `run` simplicity, the model library, vision models, the desktop app |
 | **Fork and branch** | [`maximosipov/ollama`, `macbook-pro-2019-radeon-5500m-4gb`](https://github.com/maximosipov/ollama/tree/macbook-pro-2019-radeon-5500m-4gb) |
 | **Upstream** | [ollama/ollama](https://github.com/ollama/ollama) |
-| **Source changes** | 5 patches, plus the [ten llama.cpp commits](llama.cpp.md#changes-on-this-branch) cherry-picked onto ollama's pinned llama.cpp |
+| **Source changes** | 5 patches, plus the [ten llama.cpp fixes](llama.cpp.md#changes-on-this-branch), shipped in `llama/radeon/` and applied to ollama's pinned llama.cpp |
 | **Pinned llama.cpp** | `b13085` (see `LLAMA_CPP_VERSION`) |
 | **Runbook on the branch** | [RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md](https://github.com/maximosipov/ollama/blob/macbook-pro-2019-radeon-5500m-4gb/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md) |
 
@@ -28,7 +28,7 @@ On the official macOS build the Radeon appears as `id=cpu` ([ollama#13127](https
 
 ## Changes on this branch
 
-Five patches, on top of the cherry-picked llama.cpp fixes:
+Five patches, on top of the llama.cpp fixes in `llama/radeon/`:
 
 | Patch | What it fixes |
 |---|---|
@@ -42,24 +42,19 @@ Five patches, on top of the cherry-picked llama.cpp fixes:
 
 ## Build
 
-ollama vendors a pinned llama.cpp commit and its compatibility patches are written against it, so the fork's branch tip will not build. Check out the pin and cherry-pick the [ten fix commits](llama.cpp.md#changes-on-this-branch).
+ollama vendors a pinned llama.cpp commit and its compatibility patches are written against it, so the fork's branch tip will not build. Check out the pin and apply the [ten fixes](llama.cpp.md#changes-on-this-branch), which the ollama branch ships as patches in `llama/radeon/`.
 
-> If you cloned this repository recursively, the ollama fork is already at `ollama/`, and you can use it in place of the `ollama-radeon` clone below. The `llama.cpp/` submodule is **not** a substitute for the `llama.cpp-radeon` checkout: it sits at the branch tip, and this build needs a tree at ollama's pin with the ten commits cherry-picked onto it.
+> If you cloned this repository recursively, the ollama fork is already at `ollama/`, and you can use it in place of the `ollama-radeon` clone below. The `llama.cpp/` submodule is **not** a substitute for the `llama.cpp-radeon` checkout: this build needs a tree at ollama's pin with the ten fixes applied.
 
 ```bash
 brew install go node   # go >= 1.26
 
-git clone --branch macbook-pro-2019-radeon-5500m-4gb https://github.com/maximosipov/llama.cpp.git llama.cpp-radeon
 git clone --branch macbook-pro-2019-radeon-5500m-4gb https://github.com/maximosipov/ollama.git ollama-radeon
 
+LLAMA_TAG="$(cat ollama-radeon/LLAMA_CPP_VERSION)"
+git clone --depth 1 --branch "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp.git llama.cpp-radeon
 cd llama.cpp-radeon
-LLAMA_TAG="$(cat ../ollama-radeon/LLAMA_CPP_VERSION)"
-LLAMA_SHA="$(git ls-remote https://github.com/ggml-org/llama.cpp.git "refs/tags/$LLAMA_TAG" | cut -f1)"
-git fetch https://github.com/ggml-org/llama.cpp.git "$LLAMA_SHA"
-git checkout -b radeon-for-ollama "$LLAMA_SHA"
-# From the fork branch rebased on 2026-12-12 (radeon-rebased-2026-12-11, on 2fff9e6ba).
-git cherry-pick 70eba8d88 4e95db0af eed919072 b89dfc7d9 06cacfa2b \
-                6cb05e920 46dd694fb 8f9c65cec ee68acdb2 35955f2b3
+git am ../ollama-radeon/llama/radeon/*.patch   # the ten Vulkan fixes, shipped with the ollama branch
 git submodule update --init --recursive --depth 1
 cd ..
 
@@ -67,7 +62,7 @@ cp -R llama.cpp-radeon llama.cpp-radeon-ollama
 ( cd llama.cpp-radeon-ollama && git apply ../ollama-radeon/llama/compat/001-llama-cpp-hooks.patch )
 ```
 
-All ten cherry-pick cleanly onto `b13085`, and the compatibility patch, now a single file, applies on top.
+All ten apply cleanly onto `b13085`, and the compatibility patch, now a single file, applies on top.
 
 ollama's CMake does not pass `-DVulkan_*` into its nested llama.cpp build, so point it at MoltenVK with a fake "Vulkan SDK" of symlinks, which `FindVulkan` picks up through `$VULKAN_SDK`:
 

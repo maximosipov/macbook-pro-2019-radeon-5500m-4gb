@@ -32,7 +32,7 @@ Measure here first: `llama-bench` is the only reliable way to compare models on 
 
 The [same nine Vulkan changes as ggml](ggml.md#changes-on-this-branch), since llama.cpp vendors a synced copy, plus one commit adding diagnostic environment switches.
 
-The [ollama](ollama.md#build) and [LocalAI](localai.md#build) recipes build exactly this list on their own pinned commits:
+The [ollama](ollama.md#build) and [LocalAI](localai.md#build) builds apply exactly this list to their own pinned commits, from patch copies their branches ship:
 
 ```
 70eba8d88  matmul subgroup correctness (RDNA1 and older Intel GPUs)
@@ -47,7 +47,7 @@ ee68acdb2  trust MoltenVK subgroups from 1.4.2 onwards
 35955f2b3  keep q8_0 off the flash-attention MMQ path
 ```
 
-These sit on the local branch `radeon-rebased-2026-12-11`, directly on `2fff9e6ba`, which is LocalAI's current pin, so LocalAI needs no cherry-picking at all. For ollama's pin `b13085` the same ten cherry-pick cleanly ([ollama.md](ollama.md#build)).
+The SHAs are from the rebased branch, which sits directly on `2fff9e6ba`, LocalAI's current pin. The same ten also apply cleanly to ollama's pin `b13085` ([ollama.md](ollama.md#build)).
 
 **Rebased onto upstream again on 12 December 2026**, about 1,100 commits on. Four commits needed hand ports:
 
@@ -68,7 +68,7 @@ Re-verified on the rebased branch:
 
 **The emulated integer dot is now a loss: turn it off.** `06cacfa2b` was worth +68% prefill on the July base. Upstream has since sped up the float matmul path so much that the emulation is 3.2× slower for Gemma-4-E2B at 512 tokens and 1.5× slower at 11K (`pp11264` 267–271 tok/s off, 182 on). For Qwen3-4B it is about 4× slower. Decode does not change. Set `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` (the [shared setup](README.md#shared-setup) now does), and drop `06cacfa2b` at the next branch update. Its q8_0 guards (`8f9c65cec`, `35955f2b3`) only matter while the emulation is on. Older numbers elsewhere in this repository were measured with it on, or before it existed.
 
-The branch is **not yet published**: llama.cpp's `AGENTS.md` asks agents to confirm every push, so it waits in the local clone for a manual `git push`. Until then, the branch on GitHub is the 4 November rebase below.
+The rebased branch is **not yet on GitHub**: llama.cpp's `AGENTS.md` asks agents to confirm every push. It is kept as a patch series in [`patches/llama.cpp/`](patches/README.md) (`git am` onto `2fff9e6ba`), and the `llama.cpp` submodule stays on the published 4 November rebase below until it is pushed.
 
 The 4 November 2026 rebase picked up llama.cpp's native [decision model](decision-models.md) support. One commit, the diagnostic switches, needed a hand merge in `ggml-vulkan.cpp`. It was verified the same way:
 

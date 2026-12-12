@@ -35,7 +35,7 @@ This is the one workload where Metal fails outright rather than merely underperf
 | `-DGGML_METAL=OFF` at build time | `-DSD_METAL=OFF` alone still compiles Metal in, because ggml enables it on macOS by default. Metal then wins device 0 at runtime, and your "Vulkan" build silently runs Metal and times out ([known issue](README.md#ki-metal)). |
 | `--diffusion-conv-direct` at run time | Without it, the [UNet](glossary.md#g-unet) convolution is numerically broken on this stack and every image is colourful noise ([known issue](README.md#ki-diffusion-noise)). It is also about 3× faster. |
 
-**Update, 12 December 2026.** The fork was rebased onto upstream `af25402` as the local branch `radeon-rebased-2026-12-11` (vendored ggml `5db9ef67`). It is not pushed: this repository's `AGENTS.md` keeps commits and pushes for a human. Two things changed:
+**Update, 12 December 2026.** The fork was rebased onto upstream `af25402` (vendored ggml `5db9ef67`). The branch carries only the runbook, so building upstream `af25402` is equivalent. It is not on GitHub yet, because this project's `AGENTS.md` keeps commits and pushes for a human; the one commit is in [`patches/stable-diffusion.cpp/`](patches/README.md). Two things changed:
 
 - `--diffusion-conv-direct` is deprecated in favour of `--conv-direct on|off|auto` (default `auto`, which probes each backend). The old flag still works and maps to `--conv-direct auto,diffusion=on`.
 - **The colourful-noise defect no longer reproduces.** SD-Turbo q8_0, seed 42, 512×512 gave a correct apple with `--conv-direct off` as well as `on`, differing by about 4 of 255 per channel. Direct convolution is still faster: 26 s against 37 s per run, including model load. Keep it on.

@@ -51,7 +51,7 @@ Both q8_0 defects share a root cause: the affected shaders repack through `pack3
 
 A ninth commit adds `GGML_VK_FA_NO_SUBGROUPS`, a diagnostic switch used while isolating the flash-attention fallback.
 
-**Rebased onto upstream ggml `4b326040` on 12 December 2026** as the local branch `radeon-rebased-2026-12-11`. It is not yet pushed: as with llama.cpp, publishing waits for a manual `git push`. The fixes needed the same hand ports as in [llama.cpp](llama.cpp.md#changes-on-this-branch), and the fork delta is identical to the llama.cpp branch's apart from the diagnostic switches, which live only there. On the Radeon: `SSM_SCAN` 42/42 and `GATED_DELTA_NET` 98/98. `MUL_MAT`, `MUL_MAT_ID` and `FLASH_ATTN_EXT` were run against the identical code in llama.cpp, and all passed.
+**Rebased onto upstream ggml `4b326040` on 12 December 2026** It is not yet on GitHub: as with llama.cpp, publishing waits for a human. The series is in [`patches/ggml/`](patches/README.md), and the submodule stays on the published branch. The fixes needed the same hand ports as in [llama.cpp](llama.cpp.md#changes-on-this-branch), and the fork delta is identical to the llama.cpp branch's apart from the diagnostic switches, which live only there. On the Radeon: `SSM_SCAN` 42/42 and `GATED_DELTA_NET` 98/98. `MUL_MAT`, `MUL_MAT_ID` and `FLASH_ATTN_EXT` were run against the identical code in llama.cpp, and all passed.
 
 ## Build
 

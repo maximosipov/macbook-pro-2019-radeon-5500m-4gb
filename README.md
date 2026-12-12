@@ -76,15 +76,15 @@ Each fork has a `macbook-pro-2019-radeon-5500m-4gb` branch containing a `RUNBOOK
 
 Every fork was rebased onto current upstream on 12 December 2026 and re-verified on the test machine (macOS 26.7.3, MoltenVK 1.4.2, Homebrew toolchain upgraded: CMake 4.5.1, libomp 23.1.7, abseil 20260817.0, gRPC 1.86, protobuf 36.2, Vulkan headers and loader 1.4.363). Homebrew no longer ships bottles for Intel Macs, so all of these build from source. abseil's build needs Homebrew's googletest linked: an old hand-installed copy in `/usr/local` breaks it.
 
-| Fork | New base | Rebased branch | Verified |
+| Fork | New base | Where the rebase lives | Verified |
 |---|---|---|---|
-| ggml | `4b326040` | `radeon-rebased-2026-12-11`, local, not pushed | `SSM_SCAN` 42/42, `GATED_DELTA_NET` 98/98 on the Radeon |
-| llama.cpp | `2fff9e6ba` (LocalAI's pin) | `radeon-rebased-2026-12-11`, local, not pushed | `test-backend-ops` clean on five key ops; Gemma-4-E2B pp512 1451 with the emulated integer dot off, 459 with it on ([details](llama.cpp.md#changes-on-this-branch)) |
-| stable-diffusion.cpp | `af25402` | `radeon-rebased-2026-12-11`, local, not pushed | SD-Turbo images correct; the noise defect no longer reproduces ([details](stable-diffusion.cpp.md#changes-on-this-branch)) |
+| ggml | `4b326040` | [`patches/ggml/`](patches/README.md) | `SSM_SCAN` 42/42, `GATED_DELTA_NET` 98/98 on the Radeon |
+| llama.cpp | `2fff9e6ba` (LocalAI's pin) | [`patches/llama.cpp/`](patches/README.md); the ten fixes also ship inside the LocalAI and ollama branches | `test-backend-ops` clean on five key ops; Gemma-4-E2B pp512 1451 with the emulated integer dot off, 459 with it on ([details](llama.cpp.md#changes-on-this-branch)) |
+| stable-diffusion.cpp | `af25402` | [`patches/stable-diffusion.cpp/`](patches/README.md) (runbook only) | SD-Turbo images correct; the noise defect no longer reproduces ([details](stable-diffusion.cpp.md#changes-on-this-branch)) |
 | ollama | v0.40.22 (`1d3e7b7cc`) | [ollama#1](https://github.com/maximosipov/ollama/pull/1) | Correct answer at 100% GPU, GPU-percent split works ([details](ollama.md#build)) |
 | LocalAI | v5.2.0 + 452 (`d867d0361`) | [LocalAI#4](https://github.com/maximosipov/LocalAI/pull/4) | Chat, decisions, images, packaged app; OpenCode end to end 6/6 ([details](localai.md#update-to-v5)) |
 
-The llama.cpp, ggml and stable-diffusion.cpp branches are held back because those projects' agent policies keep pushes for a human. Push each `radeon-rebased-2026-12-11` over its fork's `macbook-pro-2019-radeon-5500m-4gb` branch; the old tips are tagged `radeon-pre-rebase-2026-12-12`. The submodules here already point at the rebased commits, and the ollama and LocalAI recipes cherry-pick llama.cpp SHAs from that branch, so push before relying on either.
+The llama.cpp, ggml and stable-diffusion.cpp projects ask agents to leave commits and pushes to a human, so their rebased branches are kept as patch series in [`patches/`](patches/README.md), and their submodules stay on the published branches until those are force-pushed. Nothing else depends on that: the LocalAI and ollama branches carry the ten llama.cpp fixes as patches of their own.
 
 ## Which tool to use
 
