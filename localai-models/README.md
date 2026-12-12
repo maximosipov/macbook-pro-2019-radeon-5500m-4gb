@@ -6,7 +6,7 @@ LocalAI model YAML files for every model analysed in [models.md](../models.md), 
 
 | File | Model | Context | Notes |
 |---|---|---|---|
-| **`gemma-4-e2b-coding.yaml`** | Gemma-4-E2B | 64K | **The coding-agent model.** f16 KV, thinking off, one slot, for [OpenCode](../opencode.md). Picked in [Coding agents](../models.md#coding-agents). |
+| **`gemma-4-e2b-coding.yaml`** | Gemma-4-E2B | 64K | **The coding-agent model.** f16 KV, thinking parsed out of `content`, one slot, for [OpenCode](../opencode.md). Picked in [Coding agents](../models.md#coding-agents). |
 | `gemma-4-e2b.yaml` | Gemma-4-E2B | 128K | Fast prefill, strong capability per gigabyte. Good default. |
 | `gemma-4-e4b.yaml` | Gemma-4-E4B | 64K | Best broad knowledge and the only 1.000 on MRCR. Slowest. Verified under load. |
 | `granite-4.0-h-micro.yaml` | Granite-4.0-H-Micro | 128K | Best tool calling. The pick for agents and unattended work. |
@@ -16,7 +16,7 @@ LocalAI model YAML files for every model analysed in [models.md](../models.md), 
 | `d1-vision-cpu.yaml` | d1-2B + F16 projector | 2K | CPU image-decision profile; one chart fixture tested. Batch 1024, so larger images can exceed the limit. Do not send video via LocalAI. |
 | `lfm2.5-2.6b.yaml` | LFM2.5-2.6B | 128K | Fastest decoder; small footprint. Scores 0.000 on MRCR. |
 | `phi-4-mini.yaml` | Phi-4-mini | 56K | Above zero on LongBench, with Nanbeige4.3-3B. **No tool calls.** |
-| `nanbeige4.3-3b.yaml` | Nanbeige4.3-3B | 24K | Best MMLU-Pro and GPQA. q4_0 KV, thinking off. Slowest decoder. Batch 128: at the default 512, long prompts lost the device. Verified under load at 24K. |
+| `nanbeige4.3-3b.yaml` | Nanbeige4.3-3B | 24K | Best MMLU-Pro and GPQA. q4_0 KV, thinking off on LocalAI v4.12; on v5 its `enable_thinking: false` is overridden ([v5 update](../localai.md#update-to-v5)). Slowest decoder. Batch 128: at the default 512, long prompts lost the device. Verified under load at 24K. |
 | `qwen3-4b-instruct-2507.yaml` | Qwen3-4B-Instruct-2507 | 24K | Tool-calling leader; heaviest KV cache, so the narrowest window. |
 | `qwen3.5-4b.yaml` | Qwen3.5-4B | 96K | Best maths and reasoning. A thinking model. |
 | `smollm3-3b.yaml` | SmolLM3-3B | 64K | Fully open training recipe. **No tool calls.** |

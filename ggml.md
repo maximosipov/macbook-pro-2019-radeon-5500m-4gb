@@ -45,11 +45,13 @@ Both q8_0 defects share a root cause: the affected shaders repack through `pack3
 
 | Commit | Effect |
 |---|---|
-| `enable emulated integer dot for matmul…` | **+68% [prefill](glossary.md#g-prefill)**, generation unchanged. Metal has no DP4a-style instruction, but emulating it still beats the generic path. |
+| `enable emulated integer dot for matmul…` | +68% [prefill](glossary.md#g-prefill) when written, generation unchanged. Metal has no DP4a-style instruction. **Since upstream sped up the float path it is 1.5–3× slower instead**: turn it off with `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` ([details](llama.cpp.md#changes-on-this-branch)) |
 | `run flash attention on the GPU under MoltenVK` | Uses a flash-attention path that needs no subgroup operations, so ggml stops scheduling attention on the CPU |
 | `trust MoltenVK subgroups from 1.4.2 onwards` | Switches three of the workarounds off when `driverVersion >= 10402`, since the driver bug they compensate for is fixed |
 
 A ninth commit adds `GGML_VK_FA_NO_SUBGROUPS`, a diagnostic switch used while isolating the flash-attention fallback.
+
+**Rebased onto upstream ggml `4b326040` on 12 December 2026** as the local branch `radeon-rebased-2026-12-11`. It is not yet pushed: as with llama.cpp, publishing waits for a manual `git push`. The fixes needed the same hand ports as in [llama.cpp](llama.cpp.md#changes-on-this-branch), and the fork delta is identical to the llama.cpp branch's apart from the diagnostic switches, which live only there. On the Radeon: `SSM_SCAN` 42/42 and `GATED_DELTA_NET` 98/98. `MUL_MAT`, `MUL_MAT_ID` and `FLASH_ATTN_EXT` were run against the identical code in llama.cpp, and all passed.
 
 ## Build
 

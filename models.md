@@ -470,7 +470,7 @@ Scope: this section rests on single-turn tool calling. Multi-turn state tracking
 
 Which model to run under [OpenCode](opencode.md) on this card. The requirement: at least 30 tok/s generation where an agent actually works, good instruction following, and tool calls that work. Seven candidates were measured in November 2026 with the method of the companion [M2 Pro repository](https://github.com/maximosipov/macbook-pro-2023-m2-pro-32gb): HumanEval+ and scripted multi-turn tool scenarios over `llama-server`, then OpenCode end to end through LocalAI for the two finalists. Scripts: [`coding-eval.sh`](scripts/coding-eval.sh), [`humaneval.py`](scripts/humaneval.py), [`multiturn.py`](scripts/multiturn.py), [`opencode-e2e.py`](scripts/opencode-e2e.py).
 
-**Gemma-4-E2B is the pick**, served as [`gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml): f16 KV, 64K context, thinking off. In the head-to-head it passed all six OpenCode tasks against Granite-4.0-H-Micro's two, and 15 of 16 across all runs. It scored 18/20 on HumanEval+. It decodes at 39.6 tok/s with 12K tokens in context, and it has the best IFBench of the fast models.
+**Gemma-4-E2B is the pick**, served as [`gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml): f16 KV, 64K context, thinking parsed out of `content`. In the head-to-head it passed all six OpenCode tasks against Granite-4.0-H-Micro's two, and 15 of 16 across all runs. It scored 18/20 on HumanEval+. It decodes at 39.6 tok/s with 12K tokens in context, and it has the best IFBench of the fast models.
 
 ### Speed where the agent works
 
