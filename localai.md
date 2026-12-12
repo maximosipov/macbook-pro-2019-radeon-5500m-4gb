@@ -10,7 +10,7 @@ One OpenAI-compatible endpoint for text and images, packaged as a menu-bar app. 
 | **Upstream** | [mudler/LocalAI](https://github.com/mudler/LocalAI) |
 | **Source changes** | 3 commits: VRAM detection, the menu-bar app with its packaging script, and an Intel-Mac link fix for the image backend. Plus build composition and wrapper scripts. |
 | **Pinned llama.cpp** | `2fff9e6ba`, upstream LocalAI's own pin (see `backend/cpp/llama-cpp/Makefile`). It was `4c4ca5b18` on v4.12, and `785322d17` before 2026-11-10, which prefilled three times slower ([Performance](#performance)) |
-| **Verified with** | LocalAI fork branch `radeon-rebased-2026-12-11` (upstream master `d867d0361`, v5.2.0 plus 452 commits), gRPC 1.86.0, protobuf 36.2, abseil 20260107.1, Go 1.27.5, Node 24.11, CMake 4.5.1, MoltenVK 1.4.2, macOS 26.7.3, on 12 December 2026: chat, decisions, images and OpenCode end to end, through both the dev build and the packaged app's binaries ([v5 update](#update-to-v5)). Earlier measurements in [Performance](#performance) date from LocalAI `ecdb321` on macOS 14.8.2 |
+| **Verified with** | LocalAI fork branch `radeon-rebased-2026-12-11` (upstream master `d867d0361`, v5.2.0 plus 452 commits), gRPC 1.86.0, protobuf 36.2, abseil 20260817.0, Go 1.27.5, Node 24.11, CMake 4.5.1, MoltenVK 1.4.2, macOS 26.7.3, on 12 December 2026: chat, decisions, images and OpenCode end to end, through both the dev build and the packaged app's binaries ([v5 update](#update-to-v5)). Earlier measurements in [Performance](#performance) date from LocalAI `ecdb321` on macOS 14.8.2 |
 | **Decision models** | Kev-4B over `/v1/systemone` on the Radeon; see [Decision models](#decision-models) |
 | **Runbook on the branch** | [RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md](https://github.com/maximosipov/LocalAI/blob/macbook-pro-2019-radeon-5500m-4gb/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md) |
 
@@ -388,7 +388,7 @@ On 12 December 2026 the fork branch moved from v4.12 to upstream master `d867d03
 | `/v1/images/generations`, SD-Turbo q8_0 | Recognisable image, 37.5 s for the first call |
 | VRAM detection | `/api/resources` reports the Radeon Pro 5500M with 4 GB |
 | App bundle | 156 MB DMG, no Homebrew paths. Its binaries, run with a stripped environment, served chat and images. Installed over the v4.12 app (kept as a backup), it served chat, tool calls, Kev-4B decisions, SD-Turbo images and an OpenCode bug fix (63 s from cold) with the user's own model configs |
-| [OpenCode](opencode.md) 1.19.6 end to end, 64K | Task A 3/3, task B 2/3. The failure was the model undoing its own correct fix before the final test run |
+| [OpenCode](opencode.md) 1.19.6 end to end | Installed app, integer dot off: **6/6**, warm turns 2.7–5.4 s. An earlier run on a test server, integer dot on: 5/6, the failure being the model undoing its own correct fix |
 
 **Thinking can no longer be switched off from the model YAML.** Two v4 settings now backfire on Gemma 4:
 

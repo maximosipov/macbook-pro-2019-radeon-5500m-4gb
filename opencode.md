@@ -71,7 +71,17 @@ On 12 December 2026, after the [LocalAI v5 update](localai.md#update-to-v5): Ope
 | Warm one-word turns | 27.9 s, 12.0 s |
 | Warm three-sentence turn | 23.0 s |
 
-These runs still had the emulated integer dot on. The installed app now turns it off, which speeds prefill at OpenCode's depth by about half again ([why](llama.cpp.md#changes-on-this-branch)); a bug fix through the installed app then took 63 s from cold. Tasks were already faster than on v4.12 (88–117 s against 166–364 s for A). Warm turns are slower than the 3–6 s measured before, and the cause was not isolated. Candidates are thinking on some turns (the v4 "thinking off" settings had to go on v5, [why](localai.md#update-to-v5)), prompt-cache misses, and the concurrent build.
+A second run against the installed menu-bar app, with the emulated integer dot off and the user's own config (128K context), passed **all six**:
+
+| Measure | Integer dot on, test server | Integer dot off, installed app |
+|---|---|---|
+| Task A, fix `add()` | 3/3, 88–117 s | **3/3**, 69–105 s |
+| Task B, failing test | 2/3, 151–387 s | **3/3**, 147–282 s |
+| First turn, model unloaded | 99.5 s | **67.4 s** |
+| Warm one-word turns | 27.9 s, 12.0 s | **2.7 s, 5.4 s** |
+| Warm three-sentence turn | 23.0 s | 22.9 s |
+
+The first run's warm turns overlapped a build. These runs still had the emulated integer dot on. The installed app now turns it off, which speeds prefill at OpenCode's depth by about half again ([why](llama.cpp.md#changes-on-this-branch)); a bug fix through the installed app then took 63 s from cold. Tasks were already faster than on v4.12 (88–117 s against 166–364 s for A). In the second run, warm turns are back to the 3–6 s measured on v4.12.
 
 ## Verified
 
