@@ -10,11 +10,13 @@ Each run is a fresh temporary project, so each pays the full prefill of OpenCode
 The agent edits files: OpenCode takes its project from $PWD, so this passes --dir,
 cwd and PWD, and aborts if the session lands anywhere else. See opencode.md.
 Usage: opencode-e2e.py <localai-model-name> <out.json>
+LOCALAI_BASE overrides the server (default 127.0.0.1:8085). OpenCode itself follows its
+config, so for another server pass OPENCODE_CONFIG with a provider baseURL to match.
 """
 import json, os, subprocess, sys, tempfile, time, pathlib, urllib.request, hashlib
 
 MODEL, OUT = sys.argv[1], sys.argv[2]
-BASE = "http://127.0.0.1:8085"
+BASE = os.environ.get("LOCALAI_BASE", "http://127.0.0.1:8085")  # also point OpenCode there, e.g. OPENCODE_CONFIG
 TIMEOUT = 1200
 
 DB = pathlib.Path.home() / ".local/share/opencode/opencode.db"

@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxim Osipov <maxim.osipov@gmail.com>
+Date: Tue, 11 Aug 2026 23:07:17 +0100
+Subject: [PATCH 12/13] vulkan: keep q8_0 off the flash-attention MMQ path on
+ MoltenVK
+
+test-backend-ops -o FLASH_ATTN_EXT failed 337 of 4757 cases on a Radeon Pro
+5500M, and every failure was type_K=q8_0 (err 0.041-0.092 against a 5e-4
+tolerance). f16, q4_0, q4_1, q5_0, q5_1 and iq4_nl all passed, and so did q8_0
+everywhere outside flash attention -- GET_ROWS, CPY, SET_ROWS, MUL_MAT,
+MUL_MAT_ID and MUL_MAT_VEC_FUSION are all correct for it. So the signed 8-bit
+storage load is fine; the defect is specific to the MMQ block loader.
+
+k_block_to_shmem in flash_attn_mmq_funcs.glsl is the only q8_0 path that
+repacks through pack32(i16vec2(...)) from a 16-bit view. Every other type packs
+from u16vec2. That is the same construct already implicated in the q8_0
+mul_mat_vecq defect this branch guards separately, and it mistranslates on this
+driver.
+
+This was a self-inflicted regression: ggml_vk_fa_scalar_uses_mmq requires
+integer_dot_product && subgroup_clustered, and both are true on this branch
+only because of "enable emulated integer dot for matmul on MoltenVK/AMD" and
+"trust MoltenVK subgroups from 1.4.2 onwards". Before those, q8_0 KV took the
+dequantize path and was correct. Enabling integer dot silently turned q8_0 KV
+from correct-but-slower into fast-and-wrong.
+
+Route q8_0 back to the dequantize path on MoltenVK:
+
+  test-backend-ops -o FLASH_ATTN_EXT   4420/4757  ->  4757/4757
+
+No effect on other drivers, and none on the other quantized KV types, which
+keep the faster MMQ path.
+---
+ src/ggml-vulkan/ggml-vulkan.cpp | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index fd719a82..939ae1ac 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -2089,6 +2089,17 @@ static bool ggml_vk_fa_type_needs_shmem(ggml_type type) {
+ 
+ static bool ggml_vk_fa_scalar_uses_mmq(const vk_device& device, ggml_type k_type, ggml_type v_type) {
+ #if defined(GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT)
++    // mac-radeon-ai: keep q8_0 off the MMQ path on MoltenVK. Its block loader in
++    // flash_attn_mmq_funcs.glsl is the only one that repacks through
++    // pack32(i16vec2(...)) from a 16-bit view; every other type packs from
++    // u16vec2. On this driver that mistranslates and *every* graded q8_0 case
++    // fails (337/337, err 0.041-0.092 against a 5e-4 tolerance), while f16,
++    // q4_0, q4_1, q5_0/1 and iq4_nl all pass. Same defect family as the q8_0
++    // mul_mat_vecq guard. Without this, enabling integer dot silently turns
++    // q8_0 KV from correct-but-slow into fast-and-wrong.
++    if (device->driver_id == vk::DriverId::eMoltenvk && k_type == GGML_TYPE_Q8_0) {
++        return false;
++    }
+     return device->integer_dot_product && device->integer_dot_signed && device->subgroup_clustered &&
+            !ggml_vk_fa_type_needs_shmem(v_type) &&
+            (k_type == GGML_TYPE_Q4_0 || k_type == GGML_TYPE_Q4_1 ||
+-- 
+2.41.0
+

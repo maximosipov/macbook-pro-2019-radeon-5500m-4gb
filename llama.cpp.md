@@ -32,24 +32,45 @@ Measure here first: `llama-bench` is the only reliable way to compare models on 
 
 The [same nine Vulkan changes as ggml](ggml.md#changes-on-this-branch), since llama.cpp vendors a synced copy, plus one commit adding diagnostic environment switches.
 
-The [ollama](ollama.md#build) and [LocalAI](localai.md#build) recipes cherry-pick exactly this list onto their own pinned commits, because neither can build from this branch tip:
+The [ollama](ollama.md#build) and [LocalAI](localai.md#build) builds apply exactly this list to their own pinned commits, from patch copies their branches ship:
 
 ```
-596f1b8d1  matmul subgroup correctness (RDNA1 and older Intel GPUs)
-ac2993987  NaN from SSM_SCAN and GATED_DELTA_NET
-5cff7ef12  diagnostic environment switches
-89076c4e5  disable subgroup clustered operations (the q8_1 activation quantizer)
-e671e754d  emulated integer dot for matmul: +68% prefill
-7723fc8be  GGML_VK_FA_NO_SUBGROUPS diagnostic switch
-22d8de9f4  run flash attention on the GPU
-d190dfead  guard the broken q8_0 mul_mat_vecq path
-2fde960d2  trust MoltenVK subgroups from 1.4.2 onwards
-0653a3821  keep q8_0 off the flash-attention MMQ path
+70eba8d88  matmul subgroup correctness (RDNA1 and older Intel GPUs)
+4e95db0af  NaN from SSM_SCAN and GATED_DELTA_NET
+eed919072  diagnostic environment switches
+b89dfc7d9  disable subgroup clustered operations (the q8_1 activation quantizer)
+06cacfa2b  emulated integer dot for matmul: +68% prefill
+6cb05e920  GGML_VK_FA_NO_SUBGROUPS diagnostic switch
+46dd694fb  run flash attention on the GPU
+8f9c65cec  guard the broken q8_0 mul_mat_vecq path
+ee68acdb2  trust MoltenVK subgroups from 1.4.2 onwards
+35955f2b3  keep q8_0 off the flash-attention MMQ path
 ```
 
-All ten apply cleanly to LocalAI's pinned `785322d17`.
+The SHAs are from the rebased branch, which sits directly on `2fff9e6ba`, LocalAI's current pin. The same ten also apply cleanly to ollama's pin `b13085` ([ollama.md](ollama.md#build)).
 
-**Rebased onto upstream on 4 November 2026**, to pick up llama.cpp's native [decision model](decision-models.md) support. One commit, the diagnostic switches, needed a hand merge in `ggml-vulkan.cpp`, where upstream had rewritten the RDNA3/4 tuning code beside it. Re-verified on the rebased branch before publishing:
+**Rebased onto upstream again on 12 December 2026**, about 1,100 commits on. Four commits needed hand ports:
+
+- `SSM_SCAN` was reorganised into `BLOCK_SIZE`-wide workgroups of several subgroups. The fix keeps its idea: in the shared-memory variant, derive the subgroup and lane from `gl_LocalInvocationID.x`.
+- `GATED_DELTA_NET` gained packed rows and replay. The fix's invocation-ID macro sits beside the new `row_index()`.
+- Upstream split the integer-dot flag into `integer_dot_signed` and `integer_dot_mixed`, and MMQ, `quantize_y` and flash-attention MMQ now key on the signed one. The emulated-integer-dot commit and the `GGML_VK_FORCE_INTEGER_DOT` switch set both `integer_dot_product` and `integer_dot_signed`.
+- The q8_0 flash-attention guard and the 1.4.2 subgroup gate needed only context merges.
+
+Re-verified on the rebased branch:
+
+| Check | Result |
+|---|---|
+| `test-backend-ops -b Vulkan0` | `MUL_MAT` 2916/2916, `MUL_MAT_ID` 1468/1468, `FLASH_ATTN_EXT` 6099/6099, `SSM_SCAN` 42/42, `GATED_DELTA_NET` 98/98 |
+| `llama-bench`, pp512 / tg128, cool, integer dot on (the branch default) | Gemma-4-E2B 459–462 / 51.5–52.1; Qwen3-4B-2507 66–68 / 37.6 |
+| The same, `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` | Gemma-4-E2B **1451–1457** / 51.8–52.7; Qwen3-4B-2507 **246–285** / 26–38, decode varying with heat |
+| `test-backend-ops` with integer dot off | `MUL_MAT`, `MUL_MAT_ID` and `FLASH_ATTN_EXT` all pass |
+| One-shot answer | Gemma-4-E2B: `54` for 20+34 |
+
+**The emulated integer dot is now a loss: turn it off.** `06cacfa2b` was worth +68% prefill on the July base. Upstream has since sped up the float matmul path so much that the emulation is 3.2× slower for Gemma-4-E2B at 512 tokens and 1.5× slower at 11K (`pp11264` 267–271 tok/s off, 182 on). For Qwen3-4B it is about 4× slower. Decode does not change. Set `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` (the [shared setup](README.md#shared-setup) now does), and drop `06cacfa2b` at the next branch update. Its q8_0 guards (`8f9c65cec`, `35955f2b3`) only matter while the emulation is on. Older numbers elsewhere in this repository were measured with it on, or before it existed.
+
+The rebased branch is **not yet on GitHub**: llama.cpp's `AGENTS.md` asks agents to confirm every push. It is kept as a patch series in [`patches/llama.cpp/`](patches/README.md) (`git am` onto `2fff9e6ba`), and the `llama.cpp` submodule stays on the published 4 November rebase below until it is pushed.
+
+The 4 November 2026 rebase picked up llama.cpp's native [decision model](decision-models.md) support. One commit, the diagnostic switches, needed a hand merge in `ggml-vulkan.cpp`. It was verified the same way:
 
 | Check | Result |
 |---|---|
@@ -57,7 +78,7 @@ All ten apply cleanly to LocalAI's pinned `785322d17`.
 | `llama-bench`, pp512 / tg128 | Qwen3-4B-2507 60.0 / 40.1, Qwen3.5-4B 60.7 / 33.4, Granite-4.0-H-Micro 87.4 / 41.7, LFM2.5-2.6B 122.5 / 57.2: all within noise of [models.md](models.md#speed-and-fit). Gemma-4-E2B 455.2 / 51.9: prefill is 3× the documented 148.8, an upstream gain not yet reflected in models.md |
 | Chat answer, three architectures | Correct and coherent on Qwen3-4B-2507, Qwen3.5-4B and Gemma-4-E2B |
 
-The pre-rebase branch is kept as the tag `radeon-pre-rebase-2026-11-04`. Its versions of the ten commits (`7847fca13` … `268aff1aa`) are the ones the [ollama](ollama.md#build) recipe cherry-picks onto ollama's older pin `b10091`.
+The branch before that rebase is kept as the tag `radeon-pre-rebase-2026-11-04`.
 
 ## Build
 
