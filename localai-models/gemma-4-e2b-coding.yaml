@@ -12,8 +12,14 @@
 #     64K with an 11.5K-token prompt.
 #   - 64K context, verified with OpenCode's real ~11.5K-token prompt plus
 #     tool turns. Raise it only after the same check.
-#   - Thinking off. OpenCode needs the answer in `content`, and a 2B model
-#     thinking at length on every tool turn costs more than it returns.
+#   - No thinking switch. OpenCode needs the answer in `content`. On LocalAI v5
+#     the v4 switches backfire: chat_template_kwargs.enable_thinking is overridden
+#     by the enable_thinking=true LocalAI derives from the GGUF, and
+#     reasoning_budget:0 or `reasoning: disable` turn off reasoning parsing while
+#     Gemma still thinks on some turns, so its thoughts land in `content` (2-3 of
+#     6 short prompts). With neither, Gemma thinks on about two turns in three and
+#     the parser moves it to `reasoning`: 0 of 6 leaked. v4 behaved the same way
+#     in practice: "thinking off" there was also parsed thinking.
 #   - parallel:1, so one slot keeps the agent's cached prompt. Turn OpenCode's
 #     title request off as well (opencode.md#the-config), or it evicts it.
 #
@@ -23,7 +29,7 @@
 
 name: gemma-4-e2b-coding
 backend: llama-cpp
-description: Gemma 4 E2B for OpenCode (64K, f16 KV, thinking off). The coding-agent model on this card.
+description: Gemma 4 E2B for OpenCode (64K, f16 KV, thinking parsed out of content). The coding-agent model on this card.
 
 parameters:
   model: gemma-4-E2B-it-Q4_K_M.gguf
@@ -37,13 +43,9 @@ f16: true
 gpu_layers: 99
 flash_attention: "on"
 
-chat_template_kwargs:
-  enable_thinking: false
-
 options:
   - use_jinja:true
   - parallel:1
-  - reasoning_budget:0
 
 template:
   use_tokenizer_template: true

@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxim Osipov <maxim.osipov@gmail.com>
+Date: Sat, 25 Jul 2026 12:25:07 +0100
+Subject: [PATCH 04/13] docs: add build runbook for 2019 MacBook Pro / Radeon
+ Pro 5500M
+
+---
+ RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md | 101 +++++++++++++++++++
+ 1 file changed, 101 insertions(+)
+ create mode 100644 RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+
+diff --git a/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+new file mode 100644
+index 000000000..662cd22fd
+--- /dev/null
++++ b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+@@ -0,0 +1,101 @@
++# Building on a 2019 MacBook Pro / AMD Radeon Pro 5500M (4GB)
++
++This branch carries the Vulkan/MoltenVK correctness fixes from the `ggml/` fork
++(same fixes, vendored copy — llama.cpp syncs its `ggml/` subdirectory from the
++standalone [ggml](https://github.com/maximosipov/ggml) repo, see
++`ggml/scripts/sync-ggml.sh`), plus a diagnostic-knobs patch used to validate them:
++
++- `vulkan: fix MoltenVK/Intel subgroup matmul correctness on RDNA1 and older Intel
++  iGPUs` — matmul shaders assumed subgroup-uniform control flow MoltenVK does not
++  guarantee.
++- `vulkan: fix NaN SSM_SCAN/GATED_DELTA_NET output on MoltenVK/RDNA1` — same root
++  cause, different shaders.
++- `vulkan: add diagnostic env knobs` — `GGML_VK_FORCE_ARCH`, `GGML_VK_RM_KQ`,
++  `GGML_VK_RM_STDQ`, `GGML_VK_FORCE_INTEGER_DOT`. Opt-in only; default behavior is
++  unchanged when unset.
++
++Apple ships no native Vulkan driver — MoltenVK translates Vulkan to Metal, and it
++does not give shaders the subgroup guarantees a native Vulkan driver would. Both
++correctness fixes exist because of that gap; neither changes output on GPUs where
++subgroup arithmetic is used as-is (AMD/NVIDIA on native Vulkan, Linux Mesa).
++
++## Dependencies (Homebrew)
++
++```sh
++brew install cmake molten-vk vulkan-loader vulkan-headers spirv-headers shaderc glslang libomp
++```
++
++## Build
++
++```sh
++git clone --branch macbook-pro-2019-radeon-5500m-4gb https://github.com/maximosipov/llama.cpp.git
++cd llama.cpp
++
++P="$(brew --prefix)"
++cmake -B build \
++  -DLLAMA_CURL=1 \
++  -DGGML_METAL=OFF \
++  -DGGML_VULKAN=1 \
++  -DVulkan_INCLUDE_DIR="$P/opt/vulkan-headers/include" \
++  -DVulkan_LIBRARY="$P/opt/vulkan-loader/lib/libvulkan.dylib" \
++  -DVulkan_GLSLC_EXECUTABLE="$P/opt/shaderc/bin/glslc" \
++  -DVulkan_GLSLANG_VALIDATOR_EXECUTABLE="$P/opt/glslang/bin/glslangValidator" \
++  -DOpenMP_ROOT="$P/opt/libomp" \
++  -DCMAKE_CXX_FLAGS="-I$P/opt/spirv-headers/include" \
++  -DCMAKE_BUILD_TYPE=Release
++
++cmake --build build --config Release -j"$(sysctl -n hw.ncpu)"
++```
++
++`GGML_METAL=OFF` is required, not optional, on this hardware class: on an Intel
++Mac with a discrete AMD GPU, ggml's Metal backend re-reads model weights over
++PCIe every token rather than keeping them resident on the GPU. Vulkan/MoltenVK
++does not have this problem — it's the reason this branch exists at all.
++
++Binaries land in `build/bin/`: `llama-cli`, `llama-server`, `llama-bench`,
++`test-backend-ops`, etc.
++
++## Point the Vulkan loader at MoltenVK
++
++```sh
++export VK_ICD_FILENAMES="$(brew --prefix)/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"
++export DYLD_LIBRARY_PATH="$(brew --prefix)/opt/molten-vk/lib:$(brew --prefix)/opt/vulkan-loader/lib:${DYLD_LIBRARY_PATH:-}"
++```
++
++If more than one GPU is visible (e.g. an Intel iGPU alongside the discrete AMD
++GPU), pin the index explicitly — auto-selection is not reliable across devices
++of very different reported memory:
++
++```sh
++./build/bin/llama-cli --list-devices   # find the Vulkan index for your discrete GPU
++export GGML_VK_VISIBLE_DEVICES=0       # restrict to it
++```
++
++On this specific machine (Radeon Pro 5500M + Intel UHD 630), the UHD reports
++32GiB of "VRAM" (shared system memory) against the Radeon's real 4GiB, so
++anything that free-lists by VRAM size picks the UHD first — pin the index.
++
++## Verify
++
++Shader correctness (the actual regression test the fixes above were validated
++against):
++
++```sh
++./build/bin/test-backend-ops -o SSM_SCAN -b Vulkan0
++./build/bin/test-backend-ops -o GATED_DELTA_NET -b Vulkan0
++```
++
++Both must report all cases passing (no NaN / no ERR≈1.0 failures).
++
++End-to-end inference (the "not gibberish" gate — issue ggml-org/llama.cpp#20104
++was gibberish output on this class of hardware from an unrelated regression;
++this checks the fixes on this branch don't leave anything broken):
++
++```sh
++./build/bin/llama-cli -m /path/to/some-model.gguf -no-cnv \
++  -p "How much is 20+34? Answer with just the number." -n 32 --temp 0
++```
++
++Expect a coherent `54` (or `<think></think> 54`-style output for a
++reasoning model). Garbled tokens, repeated garbage, or NaN-looking output means
++something regressed — re-run `test-backend-ops` first to isolate which shader.
+-- 
+2.41.0
+

@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxim Osipov <maxim.osipov@gmail.com>
+Date: Sat, 25 Jul 2026 12:25:20 +0100
+Subject: [PATCH 04/13] docs: rename runbook for naming consistency across
+ forks
+
+---
+ ...n-5500m-4gb.md => RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ rename BUILD-macbook-pro-2019-radeon-5500m-4gb.md => RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md (100%)
+
+diff --git a/BUILD-macbook-pro-2019-radeon-5500m-4gb.md b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+similarity index 100%
+rename from BUILD-macbook-pro-2019-radeon-5500m-4gb.md
+rename to RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+-- 
+2.41.0
+

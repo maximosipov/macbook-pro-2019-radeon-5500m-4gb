@@ -3,11 +3,14 @@
 Running local LLMs and image generation on a 2019 Intel MacBook Pro, with the model resident in the discrete AMD GPU. Five tools — **ggml**, **llama.cpp**, **stable-diffusion.cpp**, **ollama**, **LocalAI** — each with a fork carrying the fixes and build settings this hardware needs. This page is the overview; each tool has its own guide with build, run and verification steps.
 
 > **Test machine:** MacBook Pro 16" (2019) · Intel Core i9 · AMD Radeon Pro 5500M, 4 GB ([RDNA1](hardware.md#rdna-generations)) · Intel UHD 630 (not used) · macOS 14.8.2 · MoltenVK 1.4.2
+>
+> **Last updated 12 December 2026** (macOS 26.7.3): every fork rebased onto current upstream (LocalAI v5, llama.cpp `2fff9e6ba`) and re-verified. See [Status of the forks](#status-of-the-forks).
 
 ## Contents
 
 - [Why this repository exists](#why-this-repository-exists)
 - [The stack](#the-stack)
+- [Status of the forks](#status-of-the-forks)
 - [Which tool to use](#which-tool-to-use)
 - [Quick start: LocalAI and OpenCode](#quick-start-localai-and-opencode)
 - [Shared setup](#shared-setup)
@@ -58,7 +61,7 @@ flowchart TD
 | **llama.cpp** | LLM runtime | `llama-cli`, the OpenAI-compatible `llama-server`, and `llama-bench` | The ggml fixes plus diagnostic switches (10 commits) | [llama.cpp.md](llama.cpp.md) |
 | **stable-diffusion.cpp** | Image runtime | Text-to-image CLI and server | None; build and run flags only | [stable-diffusion.cpp.md](stable-diffusion.cpp.md) |
 | **ollama** | Model server | `ollama pull` / `run`, the model library, a desktop app | 5 patches, plus the llama.cpp fixes | [ollama.md](ollama.md) |
-| **LocalAI** | Model server | One OpenAI-compatible API for text and images, a menu-bar app | 1 VRAM-detection patch, plus build steps, wrapper scripts and an app bundle | [localai.md](localai.md) |
+| **LocalAI** | Model server | One OpenAI-compatible API for text and images, a menu-bar app | A VRAM-detection patch and an Intel-Mac link fix, plus build steps, wrapper scripts and an app bundle | [localai.md](localai.md) |
 
 ### How the forks relate
 
@@ -68,6 +71,20 @@ flowchart TD
 - **stable-diffusion.cpp** vendors a separate ggml ([leejet/ggml](https://github.com/leejet/ggml)) with none of the fixes. It does not need them on MoltenVK 1.4.2; a run flag avoids its one defect.
 
 Each fork has a `macbook-pro-2019-radeon-5500m-4gb` branch containing a `RUNBOOK-…md` file, and each is included in this repository as a git submodule (see [Repository layout](#repository-layout)).
+
+## Status of the forks
+
+Every fork was rebased onto current upstream on 12 December 2026 and re-verified on the test machine (macOS 26.7.3, MoltenVK 1.4.2, Homebrew toolchain upgraded: CMake 4.5.1, libomp 23.1.7, abseil 20260817.0, gRPC 1.86, protobuf 36.2, Vulkan headers and loader 1.4.363). Homebrew no longer ships bottles for Intel Macs, so all of these build from source. abseil's build needs Homebrew's googletest linked: an old hand-installed copy in `/usr/local` breaks it.
+
+| Fork | New base | Where the rebase lives | Verified |
+|---|---|---|---|
+| ggml | `4b326040` | [`patches/ggml/`](patches/README.md) | `SSM_SCAN` 42/42, `GATED_DELTA_NET` 98/98 on the Radeon |
+| llama.cpp | `2fff9e6ba` (LocalAI's pin) | [`patches/llama.cpp/`](patches/README.md); the ten fixes also ship inside the LocalAI and ollama branches | `test-backend-ops` clean on five key ops; Gemma-4-E2B pp512 1451 with the emulated integer dot off, 459 with it on ([details](llama.cpp.md#changes-on-this-branch)) |
+| stable-diffusion.cpp | `af25402` | [`patches/stable-diffusion.cpp/`](patches/README.md) (runbook only) | SD-Turbo images correct; the noise defect no longer reproduces ([details](stable-diffusion.cpp.md#changes-on-this-branch)) |
+| ollama | v0.40.22 (`1d3e7b7cc`) | [ollama#1](https://github.com/maximosipov/ollama/pull/1) | Correct answer at 100% GPU, GPU-percent split works ([details](ollama.md#build)) |
+| LocalAI | v5.2.0 + 452 (`d867d0361`) | [LocalAI#4](https://github.com/maximosipov/LocalAI/pull/4) | Chat, decisions, images, packaged app; OpenCode end to end 6/6 ([details](localai.md#update-to-v5)) |
+
+The llama.cpp, ggml and stable-diffusion.cpp projects ask agents to leave commits and pushes to a human, so their rebased branches are kept as patch series in [`patches/`](patches/README.md), and their submodules stay on the published branches until those are force-pushed. Nothing else depends on that: the LocalAI and ollama branches carry the ten llama.cpp fixes as patches of their own.
 
 ## Which tool to use
 
@@ -103,7 +120,7 @@ ln -s /path/to/gemma-4-E2B-it-Q4_K_M.gguf "$M/"    # a symlink or a copy; it mus
 cp localai-models/gemma-4-e2b-coding.yaml "$M/"
 ```
 
-The config serves 64K context with an f16 KV cache, thinking off and a single slot. OpenCode's opening prompt alone is about 11,500 tokens, so the small default context does not work. Each setting is explained in the file. Restart the server from the menu-bar icon.
+The config serves 64K context with an f16 KV cache and a single slot, and keeps Gemma's thinking out of `content`. OpenCode's opening prompt alone is about 11,500 tokens, so the small default context does not work. Each setting is explained in the file. Restart the server from the menu-bar icon.
 
 **3. Point OpenCode at it** in `~/.config/opencode/opencode.json`. The model key must match `name:` in the YAML, and `limit.context` must match `context_size`:
 
@@ -153,6 +170,8 @@ brew list --versions molten-vk      # must be 1.4.2 or later
 export VK_ICD_FILENAMES="$(brew --prefix)/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"
 export DYLD_LIBRARY_PATH="$(brew --prefix)/opt/molten-vk/lib:$(brew --prefix)/opt/vulkan-loader/lib:$DYLD_LIBRARY_PATH"
 export GGML_VK_VISIBLE_DEVICES=0
+# Turn off the forks' emulated integer dot: on current llama.cpp it slows prefill 1.5-3x.
+export GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1
 ```
 
 **Check the device list before anything else.** Unset `GGML_VK_VISIBLE_DEVICES` once and start any ggml tool. The first line printed must be the Radeon:
@@ -177,11 +196,11 @@ Each produces slow or wrong output rather than an error. All are fixed or worked
 | <a name="ki-subgroup-size"></a>**MoltenVK misreports subgroup size** | Gibberish output, and NaN from hybrid models (Mamba-2, Gated DeltaNet) on the GPU but not on the CPU | MoltenVK 1.4.1 and earlier report a [subgroup](glossary.md#g-subgroup) size of 64, but Metal runs 32. Every shader that relies on subgroups computes over the wrong range. | Upgrade to MoltenVK 1.4.2 or later. The forks also carry shader fixes, which apply automatically on older drivers. |
 | <a name="ki-flash-attention"></a>**Flash attention runs on the CPU** | `-fa on` is about 3.5× slower, and a quantized KV cache is too slow to use | ggml's Vulkan flash-attention path requires subgroup operations that were disabled on AMD Macs, so attention silently fell back to the CPU | The forks run flash attention on the GPU. Generation goes from 10.2 to 40.4 tok/s, and a q4_0 KV cache costs only about 4%. |
 | <a name="ki-q8-0"></a>**q8_0 wrong on two GPU paths** | Wrong results with a q8_0 KV cache under flash attention (337 `test-backend-ops` failures) | MoltenVK mistranslates one shader construct that only these q8_0 paths use | The forks route q8_0 to correct paths. On other builds, use an f16 or q4_0 KV cache. |
-| <a name="ki-diffusion-noise"></a>**Images are colourful noise** | Every generated image is full-frame noise | The default GPU convolution (im2col) is numerically wrong on this stack. The root cause has not been found. | Pass `--diffusion-conv-direct`, which is also about 3× faster |
+| <a name="ki-diffusion-noise"></a>**Images are colourful noise** | Every generated image is full-frame noise | The default GPU convolution (im2col) is numerically wrong on this stack. The root cause has not been found. | Pass `--diffusion-conv-direct` (now `--conv-direct on`), which is also about 3× faster. Does not reproduce on stable-diffusion.cpp `af25402` ([details](stable-diffusion.cpp.md#changes-on-this-branch)) |
 | <a name="ki-localai-video"></a>**LocalAI decision video omitted** | A small video in `/v1/systemone` `files` can return a plausible answer without processing the video; a larger video hits the 64 KiB request limit | This LocalAI build does not forward the tested `files` video input to the decision model | Do not use LocalAI for video decisions on this build. Direct llama-server processed the sample on CPU; see [media checks](decision-models.md#d1-2b-results-and-batch-limit). |
 | <a name="ki-vram"></a>**Out of VRAM** | Sudden slowdowns, failure at the last step of image generation, or a failed request when a second model is requested | 4 GB is the hard limit. About 4278 MB is usable. Only one model is resident; LocalAI evicts the previous one, and requests in flight during that window fail. | Quantize, size the context from the [model tables](models.md), switch models only between requests, and run the VAE on the CPU for SDXL |
 
-MoltenVK 1.4.2 is the single most valuable upgrade: with it, clean upstream ggml passes `MUL_MAT`, `SSM_SCAN` and `GATED_DELTA_NET` on the Radeon unpatched. The forks remain necessary for GPU flash attention, the q8_0 guards and the integer-dot speed-up.
+MoltenVK 1.4.2 is the single most valuable upgrade: with it, clean upstream ggml passes `MUL_MAT`, `SSM_SCAN` and `GATED_DELTA_NET` on the Radeon unpatched. The forks remain necessary for GPU flash attention and the q8_0 guards. Their integer-dot speed-up has turned into a slowdown on current llama.cpp and is switched off at runtime ([details](llama.cpp.md#changes-on-this-branch)).
 
 > **Keep the Intel GPU pinned out.** The forks disable their subgroup workarounds from MoltenVK 1.4.2 on every device. That is correct for the Radeon and wrong for the Intel UHD 630, which still fails `SSM_SCAN` and `GATED_DELTA_NET`. See [ggml.md](ggml.md#troubleshooting).
 
@@ -208,7 +227,7 @@ All [Q4_K_M](glossary.md#g-quant), running fully on the GPU. The LocalAI install
 | Maths and reasoning | Qwen3.5-4B | Best on MATH-500 (0.81), 0.56 on GPQA Diamond. 34 tok/s. |
 | Broad knowledge, quality first | Gemma-4-E4B | Second on MMLU-Pro (0.54), 0.49 on GPQA, and the only 1.000 on MRCR. 32 tok/s, and 3.2 GB. |
 | Knowledge and reasoning, short prompts | Nanbeige4.3-3B | Best MMLU-Pro (0.61) and GPQA Diamond (0.57) here, 0.75 on MATH-500, real tool calls (BFCL 0.79). The slowest decoder at 25 tok/s, and the tightest context: 4K f16, 24K with q4_0. See [Nanbeige](models.md#nanbeige). |
-| Best capability per gigabyte | Gemma-4-E2B | Second on instruction-following and GPQA, 0.84 tool calling, 149 pp512 prefill — in 1.65 GB. |
+| Best capability per gigabyte | Gemma-4-E2B | Second on instruction-following and GPQA, 0.84 tool calling, 1451 pp512 prefill on the December 2026 llama.cpp with integer dot off (149 when first measured) — in 1.65 GB. |
 | Agent loops and long context | Granite-4.0-H-Micro | Most reliable single-turn tool calling (24/24 on the custom set, BFCL 0.86). Its Mamba-2 hybrid design fits its entire 128K trained context with f16 KV, with VRAM to spare. |
 | Speed and small footprint | LFM2.5-2.6B | Fastest decoder (58 tok/s), with a 1.84 GB footprint. Fits its full 128K context. |
 | LFM3 text and decisions | LFM3-1.7B and d1-2B | Q4 profiles run through LocalAI; see [LFM3](models.md#liquid-ai--lfm) and [decision models](decision-models.md). The 8K configurations are starting points. |

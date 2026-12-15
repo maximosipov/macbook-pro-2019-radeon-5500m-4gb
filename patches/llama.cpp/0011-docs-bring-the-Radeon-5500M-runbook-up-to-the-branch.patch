@@ -1,0 +1,259 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxim Osipov <maxim.osipov@gmail.com>
+Date: Tue, 11 Aug 2026 08:13:21 +0100
+Subject: [PATCH 11/13] docs: bring the Radeon 5500M runbook up to the branch's
+ actual contents
+
+The runbook described two shader fixes plus the diagnostic knobs; the branch
+now carries nine commits. Document all of them, and reverse the central piece
+of advice.
+
+Flash attention: the file used to imply FA should stay off. That came from a
+real measurement with the wrong explanation -- FLASH_ATTN_EXT was unsupported
+on Vulkan for AMD Macs, so ggml scheduled every attention op on the CPU and
+the 3.5x was a round trip, not a slow kernel. Every run command here now uses
+--flash-attn on, with the caveat that it is a decode win and a prefill loss at
+long context, and that it is what makes quantized KV reachable at all.
+
+Other corrections:
+
+- MoltenVK >= 1.4.2 stated as a requirement, with the subgroupSize 64-vs-32
+  reason and the driverVersion gate for older drivers.
+- The capability banner quoted as it prints, including why `int dot: 0` shows
+  on a build where the integer-dot path is live.
+- KV precision table, with q8_0 marked unsafe on this driver.
+- test-backend-ops counts to expect, and the warning that a skipped case still
+  prints OK.
+- A benchmarking section: this machine swings ~2.4x on GPU clock state alone,
+  so one process per config, counterbalanced, per-round values.
+- `-st` rather than `-no-cnv` for one-shot generation.
+---
+ RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md | 183 ++++++++++++++++---
+ 1 file changed, 154 insertions(+), 29 deletions(-)
+
+diff --git a/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+index 662cd22fd..86e936133 100644
+--- a/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
++++ b/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md
+@@ -1,23 +1,69 @@
+ # Building on a 2019 MacBook Pro / AMD Radeon Pro 5500M (4GB)
+ 
+-This branch carries the Vulkan/MoltenVK correctness fixes from the `ggml/` fork
+-(same fixes, vendored copy — llama.cpp syncs its `ggml/` subdirectory from the
+-standalone [ggml](https://github.com/maximosipov/ggml) repo, see
+-`ggml/scripts/sync-ggml.sh`), plus a diagnostic-knobs patch used to validate them:
++Apple ships no native Vulkan driver — MoltenVK translates Vulkan to Metal, and it
++does not give compute shaders every guarantee a native Vulkan driver would. This
++branch carries the Vulkan/MoltenVK fixes that make an Intel Mac with a discrete
++AMD GPU produce correct output at usable speed, synced from the
++[ggml fork](https://github.com/maximosipov/ggml/tree/macbook-pro-2019-radeon-5500m-4gb)
++(llama.cpp vendors its `ggml/` subdirectory — see `ggml/scripts/sync-ggml.sh`),
++plus the diagnostic knobs used to validate them.
++
++Target: **MacBook Pro 16" 2019 · AMD Radeon Pro 5500M (4 GB, RDNA1 / Navi 14) ·
++Intel UHD 630 (present, excluded) · macOS 14.x.**
++
++## Requires MoltenVK >= 1.4.2
++
++Up to 1.4.1, MoltenVK reported `subgroupSize 64` on AMD Macs while Metal runs
++**32-wide SIMD groups**, so every subgroup reduction spanned the wrong lane count.
++That one misreport is the root cause behind the matmul corruption, the NaN in the
++hybrid-model shaders, and upstream issue 15846.
++
++```sh
++brew list --versions molten-vk    # must be >= 1.4.2
++```
++
++Older drivers still work — the subgroup workarounds are gated on
++`driverVersion >= 10402` and stay on below that — but the throughput below
++assumes 1.4.2.
++
++## What this branch changes
++
++**Correctness** (all of these produced wrong output, not crashes):
+ 
+ - `vulkan: fix MoltenVK/Intel subgroup matmul correctness on RDNA1 and older Intel
+   iGPUs` — matmul shaders assumed subgroup-uniform control flow MoltenVK does not
+   guarantee.
+ - `vulkan: fix NaN SSM_SCAN/GATED_DELTA_NET output on MoltenVK/RDNA1` — same root
+-  cause, different shaders.
+-- `vulkan: add diagnostic env knobs` — `GGML_VK_FORCE_ARCH`, `GGML_VK_RM_KQ`,
+-  `GGML_VK_RM_STDQ`, `GGML_VK_FORCE_INTEGER_DOT`. Opt-in only; default behavior is
+-  unchanged when unset.
+-
+-Apple ships no native Vulkan driver — MoltenVK translates Vulkan to Metal, and it
+-does not give shaders the subgroup guarantees a native Vulkan driver would. Both
+-correctness fixes exist because of that gap; neither changes output on GPUs where
+-subgroup arithmetic is used as-is (AMD/NVIDIA on native Vulkan, Linux Mesa).
++  cause, different shaders. Without it, Mamba-2 and Gated DeltaNet models
++  (Granite-4.0-H, Qwen3.5) emit token salad on the GPU and stay coherent on CPU.
++- `vulkan: disable subgroup clustered ops on MoltenVK (AMD/Intel)` — the
++  `quantize_q8_1` subgroup variant reduces 8-lane blocks with
++  `subgroupClusteredMax`/`Add`, which MoltenVK does not map to the intended lanes.
++- `vulkan: do not use mul_mat_vecq for q8_0 on MoltenVK` — the multi-column
++  variant is wrong for q8_0 (n=2..9, err ~1.0) on this driver; unresolved upstream
++  of the guard, and 1.4.2 does not fix it.
++
++**Performance** (both were software ceilings, not silicon limits):
++
++- `vulkan: enable emulated integer dot for matmul on MoltenVK/AMD` — **+68%
++  prefill** (pp512 35.0 → 58.7 on a 4B Q4_K_M), decode unchanged. MoltenVK reports
++  every `*Accelerated` flag false because Metal has no DP4a intrinsic; the
++  SPIRV-Cross emulation still wins for batched matmul. `mmvq` stays on the float
++  path, where the emulation loses.
++- `vulkan: run flash attention on the GPU under MoltenVK` — `FLASH_ATTN_EXT` was
++  *unsupported* here, so ggml scheduled every attention op on the **CPU**. Routing
++  the scalar shader through its subgroup-free path turns a **3.5x decode penalty
++  into a 4.7% gain** and makes quantized KV usable. This is why the run commands
++  below say `-fa on`, reversing this branch's earlier advice.
++- `vulkan: trust MoltenVK subgroups from 1.4.2 onwards` — drops the workarounds on
++  a driver that no longer needs them, gated on `driverVersion`.
++
++**Diagnostics** — `vulkan: add diagnostic env knobs`: `GGML_VK_FORCE_ARCH`,
++`GGML_VK_RM_KQ`, `GGML_VK_RM_STDQ`, `GGML_VK_FORCE_INTEGER_DOT`. Opt-in only;
++default behaviour is unchanged when unset.
++
++Nothing here changes behaviour on GPUs where subgroup arithmetic behaves as
++specified (native Vulkan AMD/NVIDIA, Linux Mesa).
+ 
+ ## Dependencies (Homebrew)
+ 
+@@ -49,8 +95,8 @@ cmake --build build --config Release -j"$(sysctl -n hw.ncpu)"
+ 
+ `GGML_METAL=OFF` is required, not optional, on this hardware class: on an Intel
+ Mac with a discrete AMD GPU, ggml's Metal backend re-reads model weights over
+-PCIe every token rather than keeping them resident on the GPU. Vulkan/MoltenVK
+-does not have this problem — it's the reason this branch exists at all.
++PCIe every token rather than keeping them resident (~0.8 tok/s). Pass it
++explicitly — ggml auto-enables Metal on macOS and Metal then wins device 0.
+ 
+ Binaries land in `build/bin/`: `llama-cli`, `llama-server`, `llama-bench`,
+ `test-backend-ops`, etc.
+@@ -71,31 +117,110 @@ of very different reported memory:
+ export GGML_VK_VISIBLE_DEVICES=0       # restrict to it
+ ```
+ 
+-On this specific machine (Radeon Pro 5500M + Intel UHD 630), the UHD reports
+-32GiB of "VRAM" (shared system memory) against the Radeon's real 4GiB, so
+-anything that free-lists by VRAM size picks the UHD first — pin the index.
++On this machine the UHD 630 reports `32768 MB` of "VRAM" (shared system memory)
++against the Radeon's real `4080 MB`, so anything that free-lists by VRAM size
++picks the UHD first. Expected enumeration once pinned:
++
++```
++ggml_vulkan: 0 = AMD Radeon Pro 5500M (MoltenVK) | uma: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 65536 | int dot: 0 | matrix cores: none
++```
++
++`warp size: 32` confirms MoltenVK >= 1.4.2. **`int dot: 0` is expected even with
++the integer-dot fix active** — that line applies the driver's own
++`*Accelerated` gate, not this branch's decision to use the path anyway. You see
++the difference in prefill throughput, not in the banner.
++
++## Run
++
++```sh
++# text — flash attention ON (it runs on the GPU on this branch and is the faster option)
++./build/bin/llama-cli -m models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
++  -ngl 99 --flash-attn on --ctx-size 4096 -no-cnv --temp 0 \
++  -p "How much is 20+34? Answer with just the number."
++
++# OpenAI-compatible server
++./build/bin/llama-server -m models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
++  -ngl 99 --flash-attn on --ctx-size 8192 --host 127.0.0.1 --port 8080
++
++# long context on 4 GB: quantized KV needs flash attention, and now costs ~4%
++./build/bin/llama-server -m models/Qwen3.5-4B-Q4_K_M.gguf \
++  -ngl 99 --flash-attn on -ctk q4_0 -ctv q4_0 --ctx-size 32768
++```
++
++`-fa on` is a decode win (38–41 vs ~36 tg128) and a prefill *loss* at long
++context (pp8192 24.3 with q4_0 KV vs 31.5 with f16 KV and FA off). The useful
++rule is not a blanket on/off: **turn it on for generation-heavy work, and it is
++what makes quantized KV available at all.**
++
++KV cache cost on a 4 GB card, measured on Qwen3.5-4B:
++
++| KV precision | bytes/token | max context with no CPU spill |
++|---|---|---|
++| f16 | 32.0 KiB | ~41K |
++| q8_0 | 17.0 KiB | ~82K |
++| q4_0 | 9.0 KiB | ~128K |
+ 
+ ## Verify
+ 
+-Shader correctness (the actual regression test the fixes above were validated
+-against):
++Shader correctness — the regression tests the fixes were validated against:
+ 
+ ```sh
+-./build/bin/test-backend-ops -o SSM_SCAN -b Vulkan0
+-./build/bin/test-backend-ops -o GATED_DELTA_NET -b Vulkan0
++./build/bin/test-backend-ops -o SSM_SCAN        -b Vulkan0   # expect 3/3
++./build/bin/test-backend-ops -o GATED_DELTA_NET -b Vulkan0   # expect 36/36
++./build/bin/test-backend-ops -o MUL_MAT         -b Vulkan0   # expect 982/982
++./build/bin/test-backend-ops -o FLASH_ATTN_EXT  -b Vulkan0
+ ```
+ 
+-Both must report all cases passing (no NaN / no ERR≈1.0 failures).
++Read the counts, not just the `OK`. A case that is *unsupported* is skipped, and
++a backend with every case skipped still prints `OK` — which is exactly how the
++CPU flash-attention fallback hid for so long. Before the FA fix,
++`test-backend-ops support -o FLASH_ATTN_EXT` reported **0 of 5097 cases
++supported**; after it, ~4749 pass with ~10 marginal failures (err 0.0007–0.0015
++against a 5e-4 tolerance).
+ 
+ End-to-end inference (the "not gibberish" gate — issue ggml-org/llama.cpp#20104
+-was gibberish output on this class of hardware from an unrelated regression;
+-this checks the fixes on this branch don't leave anything broken):
++was gibberish output on this class of hardware):
+ 
+ ```sh
+-./build/bin/llama-cli -m /path/to/some-model.gguf -no-cnv \
++./build/bin/llama-cli -m /path/to/some-model.gguf -no-cnv --flash-attn on \
+   -p "How much is 20+34? Answer with just the number." -n 32 --temp 0
+ ```
+ 
+-Expect a coherent `54` (or `<think></think> 54`-style output for a
+-reasoning model). Garbled tokens, repeated garbage, or NaN-looking output means
+-something regressed — re-run `test-backend-ops` first to isolate which shader.
++Expect a coherent `54` (or `<think></think> 54`-style output for a reasoning
++model). Garbled tokens, repeated garbage, or NaN-looking output means something
++regressed — re-run `test-backend-ops` first to isolate which shader.
++
++## Benchmarking on this machine, honestly
++
++`llama-bench` will lie to you here if you let it. The same binary, model and flags
++produced 10.5, 24.9 and 33.9 tok/s across three sessions — different thermal and
++clock regimes, not different builds. Three effects, largest first:
++
++- **GPU clock state (~2.4x).** The Radeon idles at 10 MHz and `llama-bench`'s
++  single warmup pass does not spin it up. Counter-intuitively, a *warm* GPU on a
++  thermally throttled CPU beats a cold GPU on an unthrottled one.
++- **Position within a multi-config run.** `-fa 0,1` gives the first config a
++  different machine than the second.
++- **CPU thermal throttling.** `pmset -g therm` shows `CPU_Speed_Limit` falling to
++  20–36 within ~2 minutes of load.
++
++So: warm the GPU with a discarded run, use **one process per config**, alternate
++the order of what you compare, and report the per-round values. Never difference
++two tables produced on different days.
++
++Reference points on this card (Qwen3-4B-Instruct-2507 Q4_K_M, `-ngl 99 -fa on`,
++counterbalanced): **pp512 ~59, tg128 ~40**.
++
++## Diagnostic knobs
++
++All opt-in; default behaviour is unchanged when unset.
++
++| Variable | Effect |
++|---|---|
++| `GGML_VK_VISIBLE_DEVICES` | restrict device enumeration — load-bearing here |
++| `GGML_VK_FORCE_MOLTENVK_WORKAROUNDS` | keep the subgroup workarounds on even on MoltenVK >= 1.4.2 |
++| `GGML_VK_NO_MOLTENVK_WORKAROUNDS` | drop them on older drivers (expect wrong output below 1.4.2) |
++| `GGML_VK_FORCE_INTEGER_DOT` / `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT` | force or back out the integer-dot path |
++| `GGML_VK_FORCE_MMVQ` / `GGML_VK_DISABLE_MMVQ` | override the vector-matmul path selection |
++| `GGML_VK_FORCE_ARCH` | force `rdna1`/`rdna2`/`rdna3` — MoltenVK does not expose `VK_AMD_shader_core_properties`, so AMD detection otherwise falls through to `OTHER` and every RDNA tuning path is skipped |
++| `GGML_VK_RM_KQ`, `GGML_VK_RM_STDQ` | override the matmul rows-per-workgroup tuning constants |
+-- 
+2.41.0
+

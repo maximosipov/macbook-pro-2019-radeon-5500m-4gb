@@ -35,6 +35,11 @@ This is the one workload where Metal fails outright rather than merely underperf
 | `-DGGML_METAL=OFF` at build time | `-DSD_METAL=OFF` alone still compiles Metal in, because ggml enables it on macOS by default. Metal then wins device 0 at runtime, and your "Vulkan" build silently runs Metal and times out ([known issue](README.md#ki-metal)). |
 | `--diffusion-conv-direct` at run time | Without it, the [UNet](glossary.md#g-unet) convolution is numerically broken on this stack and every image is colourful noise ([known issue](README.md#ki-diffusion-noise)). It is also about 3× faster. |
 
+**Update, 12 December 2026.** The fork was rebased onto upstream `af25402` (vendored ggml `5db9ef67`). The branch carries only the runbook, so building upstream `af25402` is equivalent. It is not on GitHub yet, because this project's `AGENTS.md` keeps commits and pushes for a human; the one commit is in [`patches/stable-diffusion.cpp/`](patches/README.md). Two things changed:
+
+- `--diffusion-conv-direct` is deprecated in favour of `--conv-direct on|off|auto` (default `auto`, which probes each backend). The old flag still works and maps to `--conv-direct auto,diffusion=on`.
+- **The colourful-noise defect no longer reproduces.** SD-Turbo q8_0, seed 42, 512×512 gave a correct apple with `--conv-direct off` as well as `on`, differing by about 4 of 255 per channel. Direct convolution is still faster: 26 s against 37 s per run, including model load. Keep it on.
+
 This project vendors its own ggml, so the fixes from [ggml.md](ggml.md) are absent. They are not needed: MoltenVK 1.4.2 corrects the driver bug behind most of them, and `--diffusion-conv-direct` handles the diffusion-specific defect. Whether the integer-dot speed-up would help diffusion here is untested.
 
 ## Build
@@ -74,7 +79,7 @@ Check that Metal didn't come along: `otool -L build-vulkan/bin/sd-cli | grep -i 
 
 ## Run
 
-Every command needs `--diffusion-conv-direct`.
+Every command below passes `--diffusion-conv-direct`. On the current upstream it is deprecated but still works; `--conv-direct on` is the new spelling.
 
 ```bash
 # SD-Turbo: the everyday choice. 4 steps, cfg 1.

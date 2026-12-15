@@ -8,9 +8,9 @@ One OpenAI-compatible endpoint for text and images, packaged as a menu-bar app. 
 | **Use it for** | Pointing a coding agent or any OpenAI SDK at this machine |
 | **Fork and branch** | [`maximosipov/LocalAI`, `macbook-pro-2019-radeon-5500m-4gb`](https://github.com/maximosipov/LocalAI/tree/macbook-pro-2019-radeon-5500m-4gb) |
 | **Upstream** | [mudler/LocalAI](https://github.com/mudler/LocalAI) |
-| **Source changes** | 2 commits: VRAM detection, and the menu-bar app with its packaging script. Plus build composition and wrapper scripts. |
-| **Pinned llama.cpp** | `4c4ca5b18` (see `backend/cpp/llama-cpp/Makefile`). Until 2026-11-10 it was `785322d17`, which prefilled three times slower ([Performance](#performance)) |
-| **Verified with** | LocalAI `98a562d33` (v4.12.0 plus the VRAM patch), gRPC 1.83.0, protobuf 35.1, abseil 20260107.1, Go 1.26.5, Node 24.11, CMake 3.27.0, MoltenVK 1.4.2, macOS 26.6.2: chat, decisions and images, through the rebuilt menu-bar app. The measurements in [Performance](#performance) date from LocalAI `ecdb321` on macOS 14.8.2 |
+| **Source changes** | 3 commits: VRAM detection, the menu-bar app with its packaging script, and an Intel-Mac link fix for the image backend. Plus build composition and wrapper scripts. |
+| **Pinned llama.cpp** | `2fff9e6ba`, upstream LocalAI's own pin (see `backend/cpp/llama-cpp/Makefile`). It was `4c4ca5b18` on v4.12, and `785322d17` before 2026-11-10, which prefilled three times slower ([Performance](#performance)) |
+| **Verified with** | LocalAI fork branch `radeon-rebased-2026-12-11` (upstream master `d867d0361`, v5.2.0 plus 452 commits), gRPC 1.86.0, protobuf 36.2, abseil 20260817.0, Go 1.27.5, Node 24.11, CMake 4.5.1, MoltenVK 1.4.2, macOS 26.7.3, on 12 December 2026: chat, decisions, images and OpenCode end to end, through both the dev build and the packaged app's binaries ([v5 update](#update-to-v5)). Earlier measurements in [Performance](#performance) date from LocalAI `ecdb321` on macOS 14.8.2 |
 | **Decision models** | Kev-4B over `/v1/systemone` on the Radeon; see [Decision models](#decision-models) |
 | **Runbook on the branch** | [RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md](https://github.com/maximosipov/LocalAI/blob/macbook-pro-2019-radeon-5500m-4gb/RUNBOOK-macbook-pro-2019-radeon-5500m-4gb.md) |
 
@@ -33,8 +33,10 @@ Only the llama.cpp and stable-diffusion backends are worth building here; the re
 
 The rest is not source but composition. LocalAI's macOS build targets Apple Silicon and Metal, so a Vulkan build is assembled from two pieces:
 
-1. The llama backend is a separate gRPC server process built from a pinned llama.cpp; substitute one built from that pin with the [ten Vulkan fix commits](llama.cpp.md#changes-on-this-branch) cherry-picked on.
+1. The llama backend is a separate gRPC server process built from a pinned llama.cpp; build it from that pin with the [ten Vulkan fixes](llama.cpp.md#changes-on-this-branch) applied, which the fork branch does through LocalAI's own patch directory.
 2. The backend is a child process, so a wrapper script must carry the MoltenVK environment into it.
+
+**One build fix: the image backend on Intel Macs.** From v5, `libgosd.so` failed to link on x86_64 because ggml-rpc enables Apple's RDMA transport whenever it finds `librdma`, which the macOS 26 SDK ships for arm64 only. The branch's Makefile turns RDMA off on Darwin x86_64.
 
 Two Makefile traps silently produce a Metal build instead; both are covered in [Build](#build). The branch also adds the menu-bar app and its packaging script, in `contrib/macos-radeon-app/` (see [Package the app](#package-the-app)).
 
@@ -47,32 +49,13 @@ git clone https://github.com/maximosipov/LocalAI.git && cd LocalAI
 make build                          # Go server + React UI -> ./local-ai
 ```
 
-The server built this way must be started with `--addons-enabled=false`. Otherwise it exits at startup with `addon runtime unavailable or invalid protocol`: v4.12's add-ons need a runtime that `make build` doesn't appear to produce. Nothing here uses add-ons.
+The server built this way must be started with `--addons-enabled=false`. Otherwise it exits at startup with `addon runtime unavailable or invalid protocol`: the add-ons (v4.12 and v5) need a runtime that `make build` doesn't appear to produce. Nothing here uses add-ons.
 
 > If you cloned this repository recursively, the LocalAI fork is already at `LocalAI/` on the right branch: `cd LocalAI && make build`, and skip the clone. The `llama.cpp/` submodule does **not** replace the backend checkout below.
 
 ### The llama.cpp backend
 
-The backend's llama.cpp source must be LocalAI's pinned commit with the ten fix commits cherry-picked on, not the fork's branch tip: `grpc-server.cpp` is written against that exact commit, and master drifts within days.
-
-```bash
-PIN="$(sed -n 's/^LLAMA_VERSION?=//p' backend/cpp/llama-cpp/Makefile)"
-git clone https://github.com/maximosipov/llama.cpp.git backend/cpp/llama-cpp/llama.cpp
-cd backend/cpp/llama-cpp/llama.cpp
-# Fetch the pin by SHA: it is a plain master commit, not a tag, and not necessarily an
-# ancestor of the fork's branch, so a fork-only clone will not have it.
-git fetch https://github.com/ggml-org/llama.cpp.git "$PIN"
-git checkout -b build "$PIN"
-git cherry-pick 596f1b8d1 ac2993987 5cff7ef12 89076c4e5 e671e754d \
-                7723fc8be 22d8de9f4 d190dfead 2fde960d2 0653a3821   # = the fork's 821a0ad27, minus docs
-git submodule update --init --recursive --depth 1
-cd ../../../..
-
-# Graft LocalAI's grpc-server into llama.cpp/tools/. Run once: it is not idempotent.
-# The touch stops `make grpc-server` from running prepare.sh a second time.
-( cd backend/cpp/llama-cpp && mkdir -p llama.cpp/tools/grpc-server && bash prepare.sh \
-  && touch llama.cpp/tools/grpc-server )
-```
+The backend's llama.cpp source must be LocalAI's pinned commit with the [ten Vulkan fixes](llama.cpp.md#changes-on-this-branch) applied: `grpc-server.cpp` is written against that exact commit, and master drifts within days. The fork branch ships the fixes as patches, `backend/cpp/llama-cpp/patches/0200-*` … `0209-*`, beside LocalAI's own. `prepare.sh` applies everything in that directory, so the stock `make grpc-server` below clones the pin, applies all the patches and grafts the gRPC server, with no checkout by hand. Delete any `backend/cpp/llama-cpp/llama.cpp` left from an older build first, so it starts from the pin.
 
 `CMAKE_ARGS` must be passed through the environment, not the make command line: the Makefile does `CMAKE_ARGS?=` then `CMAKE_ARGS+=…`, and a command-line variable overrides those appends and drops `-DGGML_VULKAN=1`.
 
@@ -92,9 +75,9 @@ make -C backend/cpp/llama-cpp grpc-server
 
 `-DGGML_METAL=OFF` is required because `BUILD_TYPE=vulkan` and the Darwin branch are arms of one if/else chain: choosing vulkan on macOS skips the Darwin arm that would have set `GGML_METAL=OFF`.
 
-`-DGGML_OPENMP=OFF` is needed with Apple clang 21 (the Command Line Tools, without Xcode) and Homebrew's `libomp` 16.0.6. That clang emits `__kmpc_dispatch_deinit`, which libomp 16 does not export, and the link fails with an undefined symbol from `libggml-base.a`. ggml's own thread pool takes over, and nothing measurable is lost because the model runs on the GPU.
+`-DGGML_OPENMP=OFF` was needed with Apple clang 21 (the Command Line Tools, without Xcode) and Homebrew's `libomp` 16.0.6. That clang emits `__kmpc_dispatch_deinit`, which libomp 16 does not export, and the link fails with an undefined symbol from `libggml-base.a`. Homebrew's `libomp` 23.1.7 exports it, so the flag is now optional; it is kept because ggml's own thread pool loses nothing measurable when the model runs on the GPU.
 
-If `prepare.sh` runs twice, `patch` takes LocalAI's patch as already applied and reverses it, and the build fails on `score_enabled` and `SERVER_TASK_TYPE_SCORE`. `make grpc-server` re-runs `prepare.sh` whenever `llama.cpp/` is newer than `llama.cpp/tools/grpc-server/`, which is what the `touch` above prevents. To recover, run `patch -d llama.cpp -p1 --forward < patches/0001-add-server-task-type-score.patch` in `backend/cpp/llama-cpp`, then copy `server-context.cpp` and `server-task.h` from `llama.cpp/tools/server/` to `llama.cpp/tools/grpc-server/` again.
+If `prepare.sh` runs twice, `patch` takes the patches (about fifty from LocalAI plus the ten Radeon ones) as already applied and reverses them, and the build fails. `make grpc-server` re-runs `prepare.sh` whenever `llama.cpp/` is newer than `llama.cpp/tools/grpc-server/`, so after editing the checkout run `touch backend/cpp/llama-cpp/llama.cpp/tools/grpc-server`, or delete the checkout and start clean. To recover, run `patch -d llama.cpp -p1 --forward < patches/0001-add-server-task-type-score.patch` in `backend/cpp/llama-cpp`, then copy `server-context.cpp` and `server-task.h` from `llama.cpp/tools/server/` to `llama.cpp/tools/grpc-server/` again.
 
 Check the result: `otool -L backend/cpp/llama-cpp/grpc-server | grep -i metal` must print nothing.
 
@@ -116,6 +99,8 @@ make -C backend/go/stablediffusion-ggml JOBS="$(sysctl -n hw.ncpu)" stablediffus
 ```
 
 Check: `otool -L backend/go/stablediffusion-ggml/libgosd-fallback.so` must list libvulkan and no `Metal.framework`.
+
+Two v5 traps here. The Makefile clones stable-diffusion.cpp only when `backend/go/stablediffusion-ggml/sources/` is missing, so delete a checkout left over from an older build, or it silently builds the old pin. And on an Intel Mac the link fails on every `ibv_*` symbol unless RDMA is off: ggml-rpc enables its Apple RDMA transport whenever it finds `librdma`, and the macOS 26 SDK ships that library for arm64 only. The fork branch's Makefile passes `-DGGML_RPC_RDMA=OFF` on Darwin x86_64.
 
 ### Package the app
 
@@ -160,6 +145,7 @@ P="$(brew --prefix)"
 export VK_ICD_FILENAMES="$P/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"
 export DYLD_LIBRARY_PATH="$P/opt/molten-vk/lib:$P/opt/vulkan-loader/lib:$DYLD_LIBRARY_PATH"
 export GGML_VK_VISIBLE_DEVICES=0
+export GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1   # 1.5-3x faster prefill on current llama.cpp
 exec "$(dirname "$0")/grpc-server" "$@"
 EOF
 chmod +x backend/cpp/llama-cpp/run-vulkan.sh
@@ -243,7 +229,7 @@ The default `context_size: 4096` is useless for a coding agent: OpenCode's openi
 {"error":{"message":"request (11132 tokens) exceeds the available context size (4096 tokens), try increasing it"}}
 ```
 
-Use [`gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml): Gemma-4-E2B at 64K with an f16 KV cache, thinking off and one slot. It was chosen over six other models in [Coding agents](models.md#coding-agents) and is the only coding model the install here keeps. The OpenCode side, end-to-end results and latency are in [opencode.md](opencode.md).
+Use [`gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml): Gemma-4-E2B at 64K with an f16 KV cache and one slot, its thinking parsed out of `content` ([why not off](#update-to-v5)). It was chosen over six other models in [Coding agents](models.md#coding-agents) and is the only coding model the install here keeps. The OpenCode side, end-to-end results and latency are in [opencode.md](opencode.md).
 
 Two backend facts shape that profile:
 
@@ -371,6 +357,27 @@ All of these start from a cool machine. Sustained prefills throttle this laptop 
 
 **Images from the same server:** SD-Turbo q8_0, 4 steps, 512×512 — about 2 GB resident, **3.04 GB peak** (the peak is [VAE decoding](glossary.md#g-vae), not sampling), about 50 s for the first call including model load and quantization, and about 44 s after. SD 1.5 fp16 at 20 steps also works, at 88 s.
 
+## Update to v5
+
+On 12 December 2026 the fork branch moved from v4.12 to upstream master `d867d0361` (v5.2.0 plus 452 commits), rebased as `radeon-rebased-2026-12-11` ([LocalAI#4](https://github.com/maximosipov/LocalAI/pull/4)). The VRAM patch and the app applied unchanged. The backend's llama.cpp is now upstream LocalAI's own pin, `2fff9e6ba`, with the [ten fixes](llama.cpp.md#changes-on-this-branch) rebased onto it. Three things needed work: the image backend's Intel-Mac link (see [The image backend](#the-image-backend)), the coding model's thinking settings, and the fork's emulated integer dot, which now slows prefill. The app and the wrapper above set `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` ([why](llama.cpp.md#changes-on-this-branch)). With it off, an 11K-token OpenCode-sized prompt prefills at about 260 tok/s through LocalAI, and `llama-bench` measures 267–271 against 182 at that depth.
+
+| Check, dev build and packaged app | Result |
+|---|---|
+| Chat, Gemma-4-E2B | Correct answers |
+| Long prompt, Gemma-4-E2B, 6,044 tokens | 25.2 s including 48 decoded tokens, about 240 tok/s (v4.12: 226–258) |
+| `/v1/systemone`, Kev-4B | shipping 0.66, refund 0.96, urgency 2.12, 128 input tokens: within 0.01 of v4.12 |
+| `/v1/images/generations`, SD-Turbo q8_0 | Recognisable image, 37.5 s for the first call |
+| VRAM detection | `/api/resources` reports the Radeon Pro 5500M with 4 GB |
+| App bundle | 156 MB DMG, no Homebrew paths. Its binaries, run with a stripped environment, served chat and images. Installed over the v4.12 app (kept as a backup), it served chat, tool calls, Kev-4B decisions, SD-Turbo images and an OpenCode bug fix (63 s from cold) with the user's own model configs |
+| [OpenCode](opencode.md) 1.19.6 end to end | Installed app, integer dot off: **6/6**, warm turns 2.7–5.4 s. An earlier run on a test server, integer dot on: 5/6, the failure being the model undoing its own correct fix |
+
+**Thinking can no longer be switched off from the model YAML.** Two v4 settings now backfire on Gemma 4:
+
+- `chat_template_kwargs: {enable_thinking: false}` is overridden. LocalAI fills `reasoning.disable` from the GGUF when the YAML leaves it unset (`core/config/gguf.go`), then forwards it as `enable_thinking=true` request metadata, which outranks the YAML map (`core/backend/options.go`).
+- `reasoning_budget:0` now switches reasoning *parsing* off (`enable_reasoning=0`), but Gemma still thinks on some turns. Those thoughts then arrive in `content`: on 5 of 5 prompts with the old coding config. `reasoning: {disable: true}` behaves the same way on 2 of 6.
+
+With none of these set, Gemma thinks on about two turns in three, the parser moves the thinking into `reasoning`, and `content` stayed clean on 6 of 6. Under v4.12 the old config produced that same result in practice. [`gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml) now sets none of them. A standalone `llama-server` on the same commit honours `--reasoning off` and the kwarg, so this is LocalAI's precedence, not llama.cpp.
+
 ## Troubleshooting
 
 **Load one model per server session.** This is the one rule that matters on a 4 GB card, and getting it wrong produces a failure with no error message:
@@ -410,13 +417,14 @@ The eviction window is the whole story: the first request tears down one backend
 
 ## Upstream submissions
 
-Three changes are prepared for [mudler/LocalAI](https://github.com/mudler/LocalAI). Only the first is part of the build described above; the other two sit on their own branches off `upstream/master` and are not compiled into the binary this guide produces.
+Four changes are candidates for [mudler/LocalAI](https://github.com/mudler/LocalAI). The first and last are part of the build described above; the other two sit on their own branches off `upstream/master` and are not compiled into the binary this guide produces.
 
 | Change | Branch | In this build |
 |---|---|---|
-| Detect non-Apple GPUs on macOS via `system_profiler`, so a discrete AMD card reports its VRAM instead of 0. Still needed on v4.12, where it applies without conflicts | `macbook-pro-2019-radeon-5500m-4gb` | Yes |
+| Detect non-Apple GPUs on macOS via `system_profiler`, so a discrete AMD card reports its VRAM instead of 0. Still needed on v5, where it applies without conflicts | `macbook-pro-2019-radeon-5500m-4gb` | Yes |
 | Make img2img `strength` configurable on the stable-diffusion backend, instead of hardcoding 0.75 | `feat/sd-img2img-strength` | No |
 | Honour cloud-proxy passthrough on `/v1/images/generations`, which already works for chat | `feat/images-cloud-proxy` | No |
+| Build `stablediffusion-ggml` without Apple RDMA on Intel Macs, where `librdma` has no x86_64 slice | `macbook-pro-2019-radeon-5500m-4gb` (`5fe30b865`) | Yes |
 
 ## Reference
 

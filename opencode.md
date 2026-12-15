@@ -5,8 +5,8 @@ A local coding agent on the Radeon: OpenCode driving Gemma-4-E2B through the Loc
 | | |
 |---|---|
 | **Role in the stack** | Coding-agent client of [LocalAI](localai.md) |
-| **Model** | Gemma-4-E2B Q4_K_M, 64K context, f16 KV cache, thinking off, served from [`localai-models/gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml). Chosen in [Coding agents](models.md#coding-agents) |
-| **Versions measured here** | OpenCode CLI 1.19.5 · LocalAI `v4.12.0-552-g98a562d33` in `LocalAI M.app`, llama-cpp backend on llama.cpp `4c4ca5b18` plus the fixes (`785322d17` for the end-to-end task results) · MoltenVK 1.4.2 · macOS 26.7.2 · 2026-11-10 |
+| **Model** | Gemma-4-E2B Q4_K_M, 64K context, f16 KV cache, thinking parsed out of `content`, served from [`localai-models/gemma-4-e2b-coding.yaml`](localai-models/gemma-4-e2b-coding.yaml). Chosen in [Coding agents](models.md#coding-agents) |
+| **Versions measured here** | Re-run on 2026-12-12 with OpenCode 1.19.6 and LocalAI v5 ([below](#re-run-on-localai-v5)). Originally: OpenCode CLI 1.19.5 · LocalAI `v4.12.0-552-g98a562d33` in `LocalAI M.app`, llama-cpp backend on llama.cpp `4c4ca5b18` plus the fixes (`785322d17` for the end-to-end task results) · MoltenVK 1.4.2 · macOS 26.7.2 · 2026-11-10 |
 | **Config** | `~/.config/opencode/opencode.json`, user level, [below](#the-config) |
 
 ## Result
@@ -55,9 +55,33 @@ A local coding agent on the Radeon: OpenCode driving Gemma-4-E2B through the Loc
 | `limit.context: 65536` | Must equal `context_size` in the YAML. 64K is verified with OpenCode's real prompt plus tool turns, at 2.17 GB resident. |
 | `limit.output: 8192` | Thinking is off, so answers are short; 8K leaves 56K for the conversation. |
 | `tool_call: true` | Gemma emits OpenAI-style `tool_calls` through LocalAI. Checked directly before the end-to-end runs: a correct call with valid JSON arguments, `finish_reason: tool_calls`. |
-| No `reasoning: true` | The model config turns thinking off (`enable_thinking: false`, `reasoning_budget:0`). A 2B model thinking at length on every tool turn costs more time than it saves. |
+| No `reasoning: true` | Gemma thinks on about two turns in three, and LocalAI moves that into the `reasoning` field, so OpenCode sees clean `content`. Up to LocalAI v4.12 the config tried to turn thinking off (`enable_thinking: false`, `reasoning_budget:0`); on v5 those settings make the thoughts leak into `content` instead ([details](localai.md#update-to-v5)). |
 
 On the model side, [the YAML](localai-models/gemma-4-e2b-coding.yaml) explains each setting. The one that matters for speed is the **f16 KV cache**: with 12K tokens in context, q4_0 KV decodes at 22.6 tok/s and f16 at 39.6.
+
+## Re-run on LocalAI v5
+
+On 12 December 2026, after the [LocalAI v5 update](localai.md#update-to-v5): OpenCode 1.19.6, LocalAI fork branch `radeon-rebased-2026-12-11` (upstream master `d867d0361`), backend on llama.cpp `2fff9e6ba` plus the fixes, macOS 26.7.3. The same [`scripts/opencode-e2e.py`](scripts/opencode-e2e.py) ran against a test server, with the [updated config](localai-models/gemma-4-e2b-coding.yaml) at 64K. An sd.cpp build was running for the first few minutes.
+
+| Measure | Result |
+|---|---|
+| Task A, fix `add()` | **3/3**, 88–117 s |
+| Task B, failing test | **2/3**, 151–387 s. The failure wrote the correct `median()`, then reverted it on a later edit and stopped with the test failing |
+| First turn, model unloaded | 99.5 s, during the build |
+| Warm one-word turns | 27.9 s, 12.0 s |
+| Warm three-sentence turn | 23.0 s |
+
+A second run against the installed menu-bar app, with the emulated integer dot off and the user's own config (128K context), passed **all six**:
+
+| Measure | Integer dot on, test server | Integer dot off, installed app |
+|---|---|---|
+| Task A, fix `add()` | 3/3, 88–117 s | **3/3**, 69–105 s |
+| Task B, failing test | 2/3, 151–387 s | **3/3**, 147–282 s |
+| First turn, model unloaded | 99.5 s | **67.4 s** |
+| Warm one-word turns | 27.9 s, 12.0 s | **2.7 s, 5.4 s** |
+| Warm three-sentence turn | 23.0 s | 22.9 s |
+
+The first run's warm turns overlapped a build. These runs still had the emulated integer dot on. The installed app now turns it off, which speeds prefill at OpenCode's depth by about half again ([why](llama.cpp.md#changes-on-this-branch)); a bug fix through the installed app then took 63 s from cold. Tasks were already faster than on v4.12 (88–117 s against 166–364 s for A). In the second run, warm turns are back to the 3–6 s measured on v4.12.
 
 ## Verified
 
